@@ -356,6 +356,9 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
                 .collect { audioRenderer.updateConfig(it) }
         }
         lifecycleScope.launch {
+            prefs.observe { this[Prefs.VIDEO_AV_OFFSET_MS] }.collect { airPlayVideoPlayer.avOffsetMs = it }
+        }
+        lifecycleScope.launch {
             prefs.observe { this[Prefs.SYNC_CLIENT_VOLUME] }.collect {
                 _syncClientVol = it
                 _clientVolDriveEnd()
