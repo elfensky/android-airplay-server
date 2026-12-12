@@ -908,7 +908,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first) dacp.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> { if (first) dacp.nextItem() }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { if (first) dacp.prevItem() }
-            KeyEvent.KEYCODE_VOLUME_MUTE -> { if (first) dacp.muteToggle() }
             else -> return false
         }
         return true
