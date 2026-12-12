@@ -190,7 +190,11 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // While the fullscreen mirror view is shown, send remote-control keys back to the iPhone (DACP) before the UI sees them.
-        if (viewModel.mirrorFullscreen && service?.handleMirrorRemoteKey(event) == true) return true
+        // OK/ENTER on a focused fullscreen control (PiP, exit) activates it instead of toggling play/pause.
+        val okKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (viewModel.mirrorFullscreen && !(okKey && viewModel.mirrorControlFocused) &&
+            service?.handleMirrorRemoteKey(event) == true) return true
         return super.dispatchKeyEvent(event)
     }
 
