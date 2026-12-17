@@ -322,7 +322,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             if (nativeHandle != 0L) {
                 // a load after a seek is not a pause: a sender that polls rate 0 pauses itself (Kodi also reports 1 while caching)
                 val senderRate = if (snapshot.buffering && snapshot.playWhenReady && snapshot.ready) snapshot.speed else snapshot.rate
-                NativeBridge.nativeUpdatePlaybackInfo(nativeHandle, snapshot.position, snapshot.duration, senderRate, snapshot.ready)
+                NativeBridge.nativeUpdatePlaybackInfo(nativeHandle, snapshot.position, snapshot.duration, senderRate, snapshot.ready, snapshot.loadedEnd)
             }
             if (_videoPlaybackActive.value) {
                 _updateVideoPlaybackState(snapshot.position, snapshot.rate)

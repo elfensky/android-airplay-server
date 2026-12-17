@@ -51,7 +51,7 @@ class AirPlayVideoPlayerTest {
         // a sender that asked for actionAtItemEnd = pause sees a paused player at the end,
         // and the session stays up for its next /scrub or /stop
         assertEquals(
-            Pair(0, PlaybackSnapshot(FAKE_DURATION_S, FAKE_DURATION_S, rate = 0f, ready = true, playWhenReady = true)),
+            Pair(0, PlaybackSnapshot(FAKE_DURATION_S, FAKE_DURATION_S, rate = 0f, ready = true, playWhenReady = true, loadedEnd = FAKE_DURATION_S)),
             Pair(endedCalls, snapshots.last()),
         )
     }

@@ -42,6 +42,7 @@ Features:
 - After a seek (#81), "Sync audio to sender" (#107) holds the new audio until its presentation time. Before, it could drop the first new audio.
 - A seek to a part of the video that is not loaded yet no longer pauses the video. While the receiver loads, it reports the play speed to the sender, not 0. Before, the sender read the 0 as a pause.
 - The log shows the sender's play-speed and seek requests.
+- A far seek forwards no longer ends paused. The receiver now reports only the media it has really loaded (UxPlay patch 0014). Before, it reported all media to the end as loaded.
 - The UxPlay patches have unique numbers (0010 to 0013).
 
 ## Known limits
