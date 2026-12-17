@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var service: AirPlayService? = null
     private val _dismissAfterSession = MutableStateFlow(0L)
     private var _resumedSinceStop = false
+    private var _handledEnd = 0L
     val isInPip = mutableStateOf(false)
     private val logCallback: (String) -> Unit = { viewModel.addLog(it) }
     private val pinCallback: (String?) -> Unit = { viewModel.showPin(it) }
@@ -60,24 +61,21 @@ class MainActivity : ComponentActivity() {
             svc.logCallback = logCallback
             svc.pinCallback = pinCallback
             viewModel.bindService(svc)
+            // the session that opened this screen; also sees an end that came before this bind
             lifecycleScope.launch {
                 combine(svc.endedSession, _dismissAfterSession) { ended, session ->
-                    session != 0L && ended == session
-                }.collect { sessionEnded ->
-                    if (sessionEnded) {
+                    if (session != 0L && ended == session) ended else 0L
+                }.collect { ended ->
+                    if (ended != 0L) {
                         _dismissAfterSession.value = 0L
-                        if (viewModel.pref(Prefs.AFTER_SESSION).value == Prefs.PREVIOUS) moveTaskToBack(true)
+                        _afterSession(svc, ended, openedForIt = true)
                     }
                 }
             }
-            // drop(1): the value present at bind time belongs to a session that ended earlier
+            // any later session; drop(1): the value present at bind time ended earlier
             lifecycleScope.launch {
                 svc.endedSession.drop(1).collect { ended ->
-                    if (ended != 0L && viewModel.pref(Prefs.AFTER_SESSION).value == Prefs.HOME &&
-                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isInPip.value) {
-                        _dismissAfterSession.value = 0L
-                        _goHome()
-                    }
+                    if (ended != 0L) _afterSession(svc, ended, openedForIt = false)
                 }
             }
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) _refreshForeground()
@@ -208,17 +206,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // "When AirPlay stops": one action per ended session, though both collectors may see it
+    private fun _afterSession(svc: AirPlayService, ended: Long, openedForIt: Boolean) {
+        // a new sender may have connected before this ran
+        if (ended == _handledEnd || svc.connectionCount.value > 0) return
+        when (viewModel.pref(Prefs.AFTER_SESSION).value) {
+            Prefs.PREVIOUS -> if (openedForIt) moveTaskToBack(true) else return
+            Prefs.HOME -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isInPip.value) _goHome() else return
+            else -> return
+        }
+        _handledEnd = ended
+    }
+
     // home intent from upstream PR #85 (by philsaino); here only while the receiver screen is shown
     private fun _goHome() {
         try {
+            // NO_USER_ACTION: skip onUserLeaveHint, which would enter PiP on Android < 12
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
         } catch (e: Exception) {
             Log.w("MainActivity", "Failed to open the home screen after the session", e)
         }
     }
 
     private fun _noteLaunchIntent(intent: Intent) {
+        // Recents replays the old launch intent: its session has ended, so it must not close the screen again
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val session = intent.getLongExtra(AirPlayService.EXTRA_LAUNCHED_FOR_SESSION, 0L)
         if (session != 0L && !_resumedSinceStop) _dismissAfterSession.value = session
     }

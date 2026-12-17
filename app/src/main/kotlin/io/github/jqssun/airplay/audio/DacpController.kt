@@ -50,7 +50,13 @@ class DacpController(ctx: Context) {
         if (id.isEmpty()) return
         try {
             exec.execute {
-                val found = _queryOnce("iTunes_Ctrl_$id._dacp._tcp.local")
+                // an uncaught error here (e.g. network unreachable) would kill the receiver process
+                val found = try {
+                    _queryOnce("iTunes_Ctrl_$id._dacp._tcp.local")
+                } catch (e: IOException) {
+                    Log.w(TAG, "DACP one-shot query failed", e)
+                    return@execute
+                }
                 if (found != null && id == dacpId && host.isEmpty()) {
                     host = found.first
                     port = found.second

@@ -3,7 +3,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 vendor="$root/app/src/main/cpp/third_party/UxPlay"
-patch="$root/app/src/main/cpp/patches/UxPlay/0010-preserve-empty-audio-rtp-sequences.patch"
+patch="$root/app/src/main/cpp/patches/UxPlay/0013-preserve-empty-audio-rtp-sequences.patch"
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 trap 'exit 1' HUP INT TERM

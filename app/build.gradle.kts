@@ -33,8 +33,8 @@ android {
         applicationId = "io.github.jqssun.airplay"
         minSdk = 23
         targetSdk = 37
-        versionCode = 3602
-        versionName = "0.0.36-elfensky.2"
+        versionCode = 3603
+        versionName = "0.0.36-elfensky.3"
 
         externalNativeBuild {
             cmake {

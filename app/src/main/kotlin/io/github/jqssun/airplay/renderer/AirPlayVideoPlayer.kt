@@ -47,7 +47,8 @@ class AirPlayVideoPlayer(
     private var clientGain = 1f
     private val mediaHttp by lazy {
         OkHttpClient.Builder()
-            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+            // CLEARTEXT: an HTTPS playlist may list plain-HTTP segments; HTTPS->HTTP redirects stay off
+            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.CLEARTEXT))
             .followSslRedirects(false)
             .build()
     }
