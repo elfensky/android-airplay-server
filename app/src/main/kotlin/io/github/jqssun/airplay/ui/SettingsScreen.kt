@@ -50,6 +50,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val advertiseMirroring by viewModel.pref(Prefs.ADVERTISE_MIRRORING).collectAsState()
     val advertiseAudio by viewModel.pref(Prefs.ADVERTISE_AUDIO).collectAsState()
     val launchOnConnect by viewModel.pref(Prefs.LAUNCH_ON_CONNECT).collectAsState()
+    val afterSession by viewModel.pref(Prefs.AFTER_SESSION).collectAsState()
     val maxFps by viewModel.pref(Prefs.MAX_FPS).collectAsState()
     val overscanned by viewModel.pref(Prefs.OVERSCANNED).collectAsState()
     val theme by viewModel.pref(Prefs.THEME).collectAsState()
@@ -188,6 +189,18 @@ fun SettingsScreen(viewModel: MainViewModel) {
             trailingContent = {
                 Switch(checked = autoLaunch, onCheckedChange = null)
             }
+        )
+
+        SettingChips(
+            title = stringResource(R.string.setting_after_session),
+            description = stringResource(R.string.setting_after_session_desc),
+            value = afterSession,
+            options = listOf(
+                Prefs.PREVIOUS to stringResource(R.string.chip_previous_screen),
+                Prefs.HOME to stringResource(R.string.chip_home_screen),
+                Prefs.STAY to stringResource(R.string.chip_stay),
+            ),
+            onValueChange = { viewModel.set(Prefs.AFTER_SESSION, it) }
         )
 
         SectionHeader(stringResource(R.string.section_display))

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -38,6 +39,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -64,7 +66,17 @@ class MainActivity : ComponentActivity() {
                 }.collect { sessionEnded ->
                     if (sessionEnded) {
                         _dismissAfterSession.value = 0L
-                        moveTaskToBack(true)
+                        if (viewModel.pref(Prefs.AFTER_SESSION).value == Prefs.PREVIOUS) moveTaskToBack(true)
+                    }
+                }
+            }
+            // drop(1): the value present at bind time belongs to a session that ended earlier
+            lifecycleScope.launch {
+                svc.endedSession.drop(1).collect { ended ->
+                    if (ended != 0L && viewModel.pref(Prefs.AFTER_SESSION).value == Prefs.HOME &&
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isInPip.value) {
+                        _dismissAfterSession.value = 0L
+                        _goHome()
                     }
                 }
             }
@@ -193,6 +205,16 @@ class MainActivity : ComponentActivity() {
             startActivity(appSettingsIntent())
         } else {
             permissions.launch(arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        }
+    }
+
+    // home intent from upstream PR #85 (by philsaino); here only while the receiver screen is shown
+    private fun _goHome() {
+        try {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Failed to open the home screen after the session", e)
         }
     }
 

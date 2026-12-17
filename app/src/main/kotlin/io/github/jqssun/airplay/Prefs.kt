@@ -123,5 +123,8 @@ object Prefs {
     val ADVERTISE_MIRRORING = bool("advertise_mirroring", true, restart = true)
     val ADVERTISE_AUDIO = bool("advertise_audio", true, restart = true)
     val LAUNCH_ON_CONNECT = bool("launch_on_connect", true)
+    // what the receiver screen does when the last sender disconnects
+    const val PREVIOUS = "previous"; const val HOME = "home"; const val STAY = "stay"
+    val AFTER_SESSION = str("after_session", PREVIOUS) { it in setOf(PREVIOUS, HOME, STAY) }
     val USB_ONLY = bool("usb_only", false, restart = true)
 }
