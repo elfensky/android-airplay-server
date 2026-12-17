@@ -21,7 +21,7 @@ import okhttp3.OkHttpClient
 import java.util.Locale
 
 // rate is 0 while buffering; speed is the configured rate regardless of pause state
-// native reads the effective rate, overlay reads playWhenReady + speed + skipSilence
+// native reads the effective rate (the speed while buffering in play, see AirPlayService), overlay reads playWhenReady + speed + skipSilence
 data class PlaybackSnapshot(
     val position: Float,
     val duration: Float,

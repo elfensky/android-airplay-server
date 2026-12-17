@@ -40,6 +40,8 @@ Features:
 - A configuration change keeps the "opened for this session" mark (#98).
 - The play log names only the URL schemes `http`, `https` and `mlhls`, and "other" for any other (#103).
 - After a seek (#81), "Sync audio to sender" (#107) holds the new audio until its presentation time. Before, it could drop the first new audio.
+- A seek to a part of the video that is not loaded yet no longer pauses the video. While the receiver loads, it reports the play speed to the sender, not 0. Before, the sender read the 0 as a pause.
+- The log shows the sender's play-speed and seek requests.
 - The UxPlay patches have unique numbers (0010 to 0013).
 
 ## Known limits

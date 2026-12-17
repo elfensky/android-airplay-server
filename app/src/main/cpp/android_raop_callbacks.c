@@ -210,7 +210,7 @@ static void _video_reset(void *cls, reset_type_t t) {
         _video_stop(cls);
     }
     if (t == RESET_TYPE_HLS_CONN_CLOSED) {
-        /* abandoned only if paused and ready: rate alone is also 0 while buffering */
+        /* abandoned only if paused and ready: rate alone is also 0 while the first load buffers */
         pthread_mutex_lock(&ctx->playback_info_lock);
         int paused = ctx->playback_ready && ctx->playback_rate <= 0.0f;
         pthread_mutex_unlock(&ctx->playback_info_lock);
@@ -351,6 +351,7 @@ static void _video_wait_ready(void *cls) {
 
 static void _video_scrub(void *cls, const float position) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
+    LOGI("video_scrub %.2fs", position);
     JNIEnv *env = _get_env(ctx);
     if (!env) return;
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_scrub, (jfloat)position);
@@ -358,6 +359,7 @@ static void _video_scrub(void *cls, const float position) {
 
 static void _video_rate(void *cls, const float rate) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
+    LOGI("video_rate %.2f", rate);
     JNIEnv *env = _get_env(ctx);
     if (!env) return;
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_rate, (jfloat)rate);
