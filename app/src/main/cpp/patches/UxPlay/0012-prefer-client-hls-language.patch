@@ -38,22 +38,3 @@ index 6f0d797..767774c 100644
              printf("no match with prefered language list %s\n", airplay_video->lang);
          }
          if (language_name) {
-diff --git a/lib/http_handlers.h b/lib/http_handlers.h
-index 586f61e..4e89822 100644
---- a/lib/http_handlers.h
-+++ b/lib/http_handlers.h
-@@ -180,8 +180,13 @@ http_handler_set_property(raop_conn_t *conn,
-     */
- 
-     airplay_video_t *airplay_video = (airplay_video_t *) hls_get_current_video(raop);
--    assert(airplay_video);
-     if (!strcmp(property, "selectedMediaArray")) {
-+        /* the client may send a language choice (e.g. after an audio track change)
-+           while no video is current; ignore it instead of crashing */
-+        if (!airplay_video) {
-+            logger_log(raop->logger, LOGGER_INFO, "setProperty selectedMediaArray ignored: no current video");
-+            goto post_error;
-+        }
-         /* verify that this request contains a binary plist*/
-         char *header_str = NULL;
-         int request_datalen = 0;
