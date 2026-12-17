@@ -1,5 +1,8 @@
 # AirPlay Receiver for Android
 
+> [!NOTE]
+> **This is a fork.** It adds open upstream pull requests that are not merged yet, with review fixes. Package ID `ren.lav.airplay`: it installs beside the upstream app. What it contains and its known limits: [FORK.md](FORK.md). Download: [latest release](https://github.com/elfensky/android-airplay-server/releases/latest).
+
 [![Stars](https://img.shields.io/github/stars/jqssun/android-airplay-server)](https://github.com/jqssun/android-airplay-server)
 [![GitHub](https://img.shields.io/github/downloads/jqssun/android-airplay-server/total?label=GitHub&logo=GitHub)](https://github.com/jqssun/android-airplay-server/releases)
 [![license](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/jqssun/android-airplay-server/blob/main/LICENSE)
@@ -44,14 +47,14 @@ On devices without a display, settings can also be changed over ADB. The receive
 
 ```bash
 export KEY="server_name" VALUE="Speaker"
-am broadcast -n io.github.jqssun.airplay/.SettingsReceiver -a io.github.jqssun.airplay.SET_SETTING --es key "$KEY" --es value "$VALUE"
+am broadcast -n ren.lav.airplay/io.github.jqssun.airplay.SettingsReceiver -a io.github.jqssun.airplay.SET_SETTING --es key "$KEY" --es value "$VALUE"
 ```
 
 To list all settings with their current values as JSON:
 
 ```bash
-am start -n io.github.jqssun.airplay/.MainActivity
-am broadcast -n io.github.jqssun.airplay/.SettingsReceiver -a io.github.jqssun.airplay.LIST_SETTINGS
+am start -n ren.lav.airplay/io.github.jqssun.airplay.MainActivity
+am broadcast -n ren.lav.airplay/io.github.jqssun.airplay.SettingsReceiver -a io.github.jqssun.airplay.LIST_SETTINGS
 ```
 
 ## Implementation

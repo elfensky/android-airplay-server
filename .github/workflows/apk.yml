@@ -45,6 +45,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           name: v${{ env.version }}
           tag_name: v${{ env.version }}
+          body_path: FORK.md
           files: |
             ${{ env.main_project_module }}/build/outputs/apk/release/app-release.apk
             ${{ env.main_project_module }}/build/outputs/bundle/release/app-release.aab
