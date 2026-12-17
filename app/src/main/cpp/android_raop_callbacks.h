@@ -43,7 +43,6 @@ typedef struct {
     double playback_position;
     double playback_duration;
     float playback_rate;
-    double playback_loaded_end; /* < 0: unknown */
     int playback_ready;
     /* holds the /play response until the player is ready, so self-driven senders (macOS)
        establish their timeline after the real duration is known, not at duration 0 */
@@ -56,8 +55,7 @@ void android_callbacks_init(android_callback_ctx_t *ctx, JNIEnv *env, jobject ca
 void android_callbacks_destroy(android_callback_ctx_t *ctx, JNIEnv *env);
 void android_callbacks_fill(raop_callbacks_t *cbs, android_callback_ctx_t *ctx);
 void android_callbacks_update_playback_info(android_callback_ctx_t *ctx, double position,
-                                             double duration, float rate, int ready,
-                                             double loaded_end);
+                                             double duration, float rate, int ready);
 
 #ifdef __cplusplus
 }

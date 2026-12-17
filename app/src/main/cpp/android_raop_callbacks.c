@@ -50,7 +50,6 @@ void android_callbacks_init(android_callback_ctx_t *ctx, JNIEnv *env, jobject ca
     /* -1.0 is the video finished sentinel, reserved for _video_stop */
     ctx->playback_duration = 0.0;
     ctx->playback_rate = 0.0f;
-    ctx->playback_loaded_end = -1.0;
     ctx->playback_ready = 0;
 
     jclass cls = (*env)->GetObjectClass(env, callback_obj);
@@ -92,11 +91,9 @@ void android_callbacks_destroy(android_callback_ctx_t *ctx, JNIEnv *env) {
 }
 
 void android_callbacks_update_playback_info(android_callback_ctx_t *ctx, double position,
-                                             double duration, float rate, int ready,
-                                             double loaded_end) {
+                                             double duration, float rate, int ready) {
     pthread_mutex_lock(&ctx->playback_info_lock);
     ctx->playback_position = position;
-    ctx->playback_loaded_end = loaded_end;
     ctx->playback_duration = duration;
     ctx->playback_rate = rate;
     ctx->playback_ready = ready;
@@ -141,7 +138,6 @@ static void _conn_init(void *cls) {
         ctx->playback_position = 0.0;
         ctx->playback_duration = 0.0;
         ctx->playback_rate = 0.0f;
-        ctx->playback_loaded_end = -1.0;
         ctx->playback_ready = 0;
     }
     pthread_mutex_unlock(&ctx->playback_info_lock);
@@ -331,7 +327,7 @@ static void _video_play(void *cls, const char *location, const float start_posit
     pthread_mutex_lock(&ctx->playback_info_lock);
     ctx->play_ready = 0;
     pthread_mutex_unlock(&ctx->playback_info_lock);
-    android_callbacks_update_playback_info(ctx, start_position, 0.0, 0.0f, 0, -1.0);
+    android_callbacks_update_playback_info(ctx, start_position, 0.0, 0.0f, 0);
     JNIEnv *env = _get_env(ctx);
     if (!env || !location) return;
     jstring jloc = (*env)->NewStringUTF(env, location);
@@ -375,7 +371,7 @@ static void _video_rate(void *cls, const float rate) {
 
 static void _video_stop(void *cls) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
-    android_callbacks_update_playback_info(ctx, 0.0, -1.0, 0.0f, 0, -1.0);
+    android_callbacks_update_playback_info(ctx, 0.0, -1.0, 0.0f, 0);
     JNIEnv *env = _get_env(ctx);
     if (!env) return;
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_stop);
@@ -388,7 +384,6 @@ static void _video_acquire_playback_info(void *cls, playback_info_t *info) {
     info->position = ctx->playback_position;
     info->duration = ctx->playback_duration;
     info->rate = ctx->playback_rate;
-    info->loaded_end = ctx->playback_loaded_end;
     info->ready_to_play = ctx->playback_ready;
     info->playback_buffer_empty = false;
     info->playback_buffer_full = true;

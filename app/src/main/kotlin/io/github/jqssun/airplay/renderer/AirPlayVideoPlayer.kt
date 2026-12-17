@@ -31,8 +31,6 @@ data class PlaybackSnapshot(
     val speed: Float = 1f,
     val skipSilence: Boolean = false,
     val buffering: Boolean = false,
-    // end of the buffered media, in seconds; < 0: unknown
-    val loadedEnd: Float = -1f,
 )
 
 // exoplayer calls stay on the main thread; native only reads the onPlaybackInfo snapshot
@@ -301,7 +299,6 @@ class AirPlayVideoPlayer(
                 speed = p.playbackParameters.speed,
                 skipSilence = p.skipSilenceEnabled,
                 buffering = p.playbackState == Player.STATE_BUFFERING,
-                loadedEnd = p.bufferedPosition / 1000f,
             )
         )
     }

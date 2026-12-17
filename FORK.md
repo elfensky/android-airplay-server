@@ -43,7 +43,6 @@ Features:
 - A seek to a part of the video that is not loaded yet no longer pauses the video. While the receiver loads, it reports the play speed to the sender, not 0. Before, the sender read the 0 as a pause.
 - The log shows the sender's play-speed and seek requests.
 - A seek while the sender pauses (a drag on the progress bar in the iOS YouTube app) no longer ends paused. The receiver reports the new position from the moment the seek arrives. Before, the first position report after the seek could still hold the old position. A paused iOS sender checks its seek only once, so it then waited forever.
-- The receiver reports only the media it has really loaded (UxPlay patch 0014). Before, it reported all media to the end as loaded.
 - The UxPlay patches have unique numbers (0010 to 0013).
 
 ## Known limits
