@@ -42,7 +42,7 @@ Features:
 - After a seek (#81), "Sync audio to sender" (#107) holds the new audio until its presentation time. Before, it could drop the first new audio.
 - A seek to a part of the video that is not loaded yet no longer pauses the video. While the receiver loads, it reports the play speed to the sender, not 0. Before, the sender read the 0 as a pause.
 - The log shows the sender's play-speed and seek requests.
-- A seek while the sender pauses (a drag on the progress bar in the iOS YouTube app) no longer ends paused. The receiver reports the new position from the moment the seek arrives. Before, the first position report after the seek could still hold the old position. A paused iOS sender checks its seek only once, so it then waited forever.
+- After a seek, the receiver reports the new position from the moment the seek arrives. Before, the first position report after the seek could still hold the old position.
 - The UxPlay patches have unique numbers (0010 to 0013).
 
 ## Known limits
@@ -51,3 +51,4 @@ Features:
 - On Android 6, the Let's Encrypt roots of #112 do not apply. Android reads that configuration only from Android 7.
 - A direct HTTP(S) video, for example from Safari (#86), does not apply the sender's audio language choice (#94). The YouTube app is not affected.
 - "Sync audio to sender" (#107) is on by default. Turn it off if music stutters.
+- In the iOS YouTube app, a drag on the progress bar ends paused. Press play once to continue. The paused sender waits for one more position report, and this receiver does not trigger it yet.
