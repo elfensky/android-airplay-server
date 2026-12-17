@@ -196,8 +196,16 @@ class AirPlayVideoPlayer(
         mainHandler.postDelayed(_reportTick, REPORT_INTERVAL_MS)
     }
 
-    fun scrub(positionSeconds: Float) = mainHandler.post {
-        player?.seekTo((positionSeconds * 1000).toLong())
+    // reported until the posted seek runs: a paused iOS sender checks its seek once, and an old position leaves it waiting
+    @Volatile private var _pendingSeekS = -1f
+
+    fun scrub(positionSeconds: Float) {
+        _pendingSeekS = positionSeconds
+        mainHandler.post {
+            player?.seekTo((positionSeconds * 1000).toLong())
+            if (_pendingSeekS == positionSeconds) _pendingSeekS = -1f
+            _reportPlaybackInfo()
+        }
     }
 
     // coalesces the seek spam from drag-seeking
@@ -276,7 +284,7 @@ class AirPlayVideoPlayer(
     private fun _reportPlaybackInfo() {
         val p = player ?: return
         val durationMs = p.duration
-        val position = p.currentPosition / 1000f
+        val position = _pendingSeekS.takeIf { it >= 0f } ?: (p.currentPosition / 1000f)
         // 0 = live/unknown (TIME_UNSET); a real value only exists for vod
         val duration = if (durationMs == C.TIME_UNSET) 0f else durationMs / 1000f
         val rate = if (p.playWhenReady && p.playbackState == Player.STATE_READY) p.playbackParameters.speed else 0f

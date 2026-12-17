@@ -356,6 +356,10 @@ static void _video_wait_ready(void *cls) {
 static void _video_scrub(void *cls, const float position) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
     LOGI("video_scrub %.2fs", position);
+    /* before the /scrub response: a paused iOS sender checks its seek with the next poll only */
+    pthread_mutex_lock(&ctx->playback_info_lock);
+    ctx->playback_position = position;
+    pthread_mutex_unlock(&ctx->playback_info_lock);
     JNIEnv *env = _get_env(ctx);
     if (!env) return;
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_scrub, (jfloat)position);
