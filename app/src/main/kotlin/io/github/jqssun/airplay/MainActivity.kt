@@ -39,7 +39,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -72,9 +72,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            // any later session; drop(1): the value present at bind time ended earlier
+            // any later session: ids only grow, and the value present at bind time ended earlier
+            val boundEnd = svc.endedSession.value
             lifecycleScope.launch {
-                svc.endedSession.drop(1).collect { ended ->
+                svc.endedSession.filter { it > boundEnd }.collect { ended ->
                     if (ended != 0L) _afterSession(svc, ended, openedForIt = false)
                 }
             }
