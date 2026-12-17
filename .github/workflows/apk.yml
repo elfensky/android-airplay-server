@@ -19,6 +19,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Native tests (UxPlay patch series, RTP buffer, timeline)
+        run: python3 tests/native/run_tests.py --udp
+
       - name: Set TAG
         run: |
           echo "version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' ${{ env.main_project_module }}/build.gradle.kts)" >> $GITHUB_ENV

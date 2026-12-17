@@ -30,6 +30,19 @@ int main() {
     for (auto sample : output) assert(sample == 0);
     std::cout << "PASS FLUSH discards old PCM, keeps new audio, resets timestamps; 100 repeated seeks\n";
 
+    // Sync mode (#107): audio held for its presentation time must not count after a FLUSH.
+    TimelineBuffer sync(44100, 2, 1, 95);
+    sync.setSync(true, 0);
+    std::array<int16_t, 960> sound;
+    sound.fill(333);
+    sync.write(sound.data(), sound.size(), realNs() + 2 * NS_PER_SEC);  // held about 2 s
+    sync.flush();
+    sync.write(sound.data(), sound.size(), realNs() + NS_PER_SEC);      // new timeline, 1 s ahead
+    assert(sync.debugInfo().metrics.drops == 0);
+    sync.read(output.data(), 480);
+    for (auto sample : output) assert(sample == 0);  // holds silence until the new presentation time
+    std::cout << "PASS sync mode after FLUSH: new audio is held, not dropped\n";
+
     DelayTracker tracker(44100, 2, 0, 95);
     for (int i = 0; i < 100; i++)
         tracker.observe(i * 10000000LL, i * 10000000LL + (i % 2) * 500000000LL, 10000000);

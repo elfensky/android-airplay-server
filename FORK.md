@@ -38,7 +38,8 @@ Features:
 - An HTTPS video playlist with plain-HTTP segments (#86) plays again.
 - Reopening the receiver from Recents no longer closes it again for a session that already ended (#98).
 - A configuration change keeps the "opened for this session" mark (#98).
-- The play log prints only a well-formed URL scheme (#103).
+- The play log names only the URL schemes `http`, `https` and `mlhls`, and "other" for any other (#103).
+- After a seek (#81), "Sync audio to sender" (#107) holds the new audio until its presentation time. Before, it could drop the first new audio.
 - The UxPlay patches have unique numbers (0010 to 0013).
 
 ## Known limits

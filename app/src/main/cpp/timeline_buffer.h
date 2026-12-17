@@ -30,7 +30,9 @@ public:
     // consumer: discard only old audio; preserve samples written after the snapshot
     void discardThrough(size_t position) {
         const size_t r = mRead.load(std::memory_order_relaxed);
-        if (position > r) skip(position - r);
+        // unsigned distance stays right when the 32-bit cursors wrap; past the mark = nothing to discard
+        const size_t d = position - r;
+        if (d <= available()) skip(d);
     }
 
     // producer: push up to n samples, drops what doesn't fit
@@ -439,7 +441,11 @@ private:
 
     // estimated wall-clock (CLOCK_REALTIME) time the next written sample becomes audible
     int64_t playoutHeadNs() const {
-        const int64_t availNs = (int64_t)(mRing.available() / mChannels) * NS_PER_SEC / mSampleRate;
+        // until the consumer discards pre-FLUSH audio, it must not count toward the new timeline
+        const size_t queued = mFlushRequested.load(std::memory_order_acquire)
+            ? mRing.writePosition() - mFlushThrough.load(std::memory_order_acquire)
+            : mRing.available();
+        const int64_t availNs = (int64_t)(queued / mChannels) * NS_PER_SEC / mSampleRate;
         int64_t outNs = mOutputLatencyNs.load(std::memory_order_relaxed);
         if (outNs <= 0) outNs = mOutputBufferNs.load(std::memory_order_relaxed);
         return realNs() + availNs + outNs;

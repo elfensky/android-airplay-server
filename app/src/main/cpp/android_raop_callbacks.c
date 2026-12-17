@@ -3,9 +3,9 @@
  * All callbacks fire from RAOP's internal pthreads, so we AttachCurrentThread.
  */
 
-#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <errno.h>
 #include <android/log.h>
@@ -309,13 +309,21 @@ static bool _check_register(void *cls, const char *pk_str) {
 
 /* --- AirPlay Video (HLS) playback callbacks --- */
 
+/* only these schemes are named in the log, any other text before "://" may be private;
+ * same list as AirPlayService.LOGGED_SCHEMES */
+static const char *_logged_scheme(const char *url) {
+    static const char *const known[] = { "http", "https", "mlhls" };
+    const char *end = url ? strstr(url, "://") : NULL;
+    if (!end || end == url) return "";
+    for (size_t i = 0; i < sizeof known / sizeof known[0]; i++) {
+        if ((size_t)(end - url) == strlen(known[i]) && !strncasecmp(url, known[i], (size_t)(end - url))) return known[i];
+    }
+    return "other";
+}
+
 static void _video_play(void *cls, const char *location, const float start_position) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
-    /* log only a well-formed scheme (RFC 3986, at most 16 chars); same rule as AirPlayService */
-    size_t n = location ? strspn(location, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-.") : 0;
-    int scheme_len = (n >= 1 && n <= 16 && isalpha((unsigned char) location[0]) &&
-                      !strncmp(location + n, "://", 3)) ? (int) n : 0;
-    LOGI("video_play: %.*s://" REDACTED " @ %.2fs", scheme_len, location ? location : "", start_position);
+    LOGI("video_play: %s://" REDACTED " @ %.2fs", _logged_scheme(location), start_position);
     pthread_mutex_lock(&ctx->playback_info_lock);
     ctx->play_ready = 0;
     pthread_mutex_unlock(&ctx->playback_info_lock);
