@@ -48,6 +48,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           name: v${{ env.version }}
           tag_name: v${{ env.version }}
+          # tag the built commit; without it a new tag lands on the default branch (upstream main)
+          target_commitish: ${{ github.sha }}
           body_path: FORK.md
           files: |
             ${{ env.main_project_module }}/build/outputs/apk/release/app-release.apk
