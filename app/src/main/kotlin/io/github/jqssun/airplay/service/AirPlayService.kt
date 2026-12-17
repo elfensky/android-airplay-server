@@ -685,7 +685,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         airPlayVideoPlayer.play(location, startPositionSeconds)
         // claim media-button routing for keys that arrive as media-session events
         mediaSession?.isActive = true
-        log("AirPlay Video play: ${location.substringBefore("://", missingDelimiterValue = "")}://$REDACTED @ ${startPositionSeconds}s")
+        val scheme = location.substringBefore("://", missingDelimiterValue = "").takeIf { LOGGED_SCHEME.matches(it) }.orEmpty()
+        log("AirPlay Video play: $scheme://$REDACTED @ ${startPositionSeconds}s")
     }
 
     override fun onVideoScrub(positionSeconds: Float) {
@@ -1274,6 +1275,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         // what the user is watching (this log is also saved and shared by "Export logs");
         // same text as REDACTED in android_raop_callbacks.c
         private const val REDACTED = "[REDACTED]"
+        // only a well-formed scheme (RFC 3986, at most 16 chars) is logged; same rule as android_raop_callbacks.c
+        private val LOGGED_SCHEME = Regex("[A-Za-z][A-Za-z0-9+.-]{0,15}")
         private const val CLIENT_VOL_EPS = 0.033f
         private const val CLIENT_VOL_MAX_STEPS = 32
         private const val CLIENT_VOL_TIMEOUT_MS = 800L

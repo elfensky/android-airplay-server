@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) _noteLaunchIntent(intent)
+        else _dismissAfterSession.value = savedInstanceState.getLong(KEY_DISMISS_AFTER_SESSION)
         enableEdgeToEdge()
         _turnScreenOn(intent.getBooleanExtra(AirPlayService.EXTRA_AUTO_LAUNCH, false))
 
@@ -237,6 +238,12 @@ class MainActivity : ComponentActivity() {
         if (session != 0L && !_resumedSinceStop) _dismissAfterSession.value = session
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // only a config change keeps the mark: after process death the service and its session ids are new
+        if (isChangingConfigurations) outState.putLong(KEY_DISMISS_AFTER_SESSION, _dismissAfterSession.value)
+    }
+
     override fun onResume() {
         super.onResume()
         _resumedSinceStop = true
@@ -336,5 +343,9 @@ class MainActivity : ComponentActivity() {
         }
         unbindService(connection)
         super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_DISMISS_AFTER_SESSION = "dismiss_after_session"
     }
 }
