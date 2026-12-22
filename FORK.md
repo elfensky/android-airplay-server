@@ -51,4 +51,4 @@ Features:
 - On Android 6, the Let's Encrypt roots of #112 do not apply. Android reads that configuration only from Android 7.
 - A direct HTTP(S) video, for example from Safari (#86), does not apply the sender's audio language choice (#94). The YouTube app is not affected.
 - "Sync audio to sender" (#107) is on by default. Turn it off if music stutters.
-- In the iOS YouTube app, a drag on the progress bar ends paused. Press play once to continue. The paused sender waits for one more position report, and this receiver does not trigger it yet.
+- In the iOS YouTube app, a drag on the progress bar ends paused. YouTube does this without AirPlay too, so this receiver cannot change it. Press play once to continue.

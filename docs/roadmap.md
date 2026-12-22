@@ -16,30 +16,22 @@ This file holds the order of the work and the reason for that order. [FORK.md](.
 
   Always give `--ref`. Without it, GitHub starts the old workflow of `main`, which publishes. GitHub keeps a build for 90 days. After that, publish a new version. Do not use a `skip ci` marker: it also skips the tag.
 
-- **The next public release** contains phases 2 and 3.
+- **The next public release** contains phase 3. Phase 2 needed no change.
 
 ## Phase 1: a test loop without public releases
 
-It comes first because each test of phase 2 needs a build. On 2026-12-17, four public releases were published in one evening to test one fix. Two of them carried a wrong claim.
+It comes first because each test needs a build. On 2026-12-17, four public releases were published in one evening to test one fix. Two of them carried a wrong claim.
 
-- [ ] Local build: install the Android SDK 37, NDK 27.0.12077973 and CMake. The local SDK has only Android 15 and no NDK.
-- [ ] Debug build with its own package ID (`ren.lav.airplay.dev`), so that a test never replaces the installed release. Stop the release app during a test: both use port 7000.
-- [ ] Run the JVM unit tests. `AirPlayVideoPlayerTest` has never run in the fork: CI only assembles.
+- [x] Local build: Android SDK 37, NDK 27.0.12077973, CMake 3.22.1 and JDK 21.
+- [x] Debug build with its own package ID (`ren.lav.airplay.dev`), so that a test never replaces the installed release. Stop the release app during a test: both use port 7000.
+- [x] Run the JVM unit tests. CI runs them on each pull request and push.
 - [x] CI, first of all: a push builds, tests, tags and uploads the APK as an artifact. Only a manual start publishes the release.
 - [x] CI on pull requests: build, native tests, unit tests, and a check that a code change raises the version (`scripts/check-version-raise.sh`).
-- [ ] Unit test for the .5 and .7 seek changes: speed while buffering, target position before the seek runs. They have no test.
+- [x] Unit test for the .5 and .7 seek changes: speed while buffering, target position before the seek runs.
 
-## Phase 2: a YouTube drag continues to play
+## Phase 2: a YouTube drag continues to play (closed, not a fault of the receiver)
 
-Blocked by phase 1. Evidence: [ios-sender-events.md](ios-sender-events.md).
-
-- [ ] Send `didSeek` on the reverse channel when the player has finished a sender's seek (a new UxPlay patch).
-- [ ] Use one lock for all writes to that channel. The playlist requests use the same socket from another thread.
-- [ ] Do not send from the Android main thread.
-- [ ] If `didSeek` is not enough: try `category: video` with `state`, then `timeJumped`.
-- [ ] Test: far drag forwards and backwards, fast and slow, ±10 s, a drag while paused (it must stay paused), and a seek from the TV.
-
-**Done when** the sender log shows `SeekDidComplete` after each drag, playback continues without a tap, and a paused video stays paused.
+Closed on 2026-12-22. The iOS YouTube app stays paused after a drag on its progress bar without AirPlay too: three drags by finger and three by script. A receiver cannot change that, so the `didSeek` event was built, tested and removed. Evidence: [ios-sender-events.md](ios-sender-events.md).
 
 ## Phase 3: failures that any user can meet
 

@@ -44,7 +44,9 @@ jobs:
           else
             # two pull requests can take the same number: compare with the commit that has this version's tag
             base=refs/tags/v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-            [ -n "$(git ls-remote origin "$base")" ] || exit 0
+            # an assignment of its own: the step then fails when ls-remote fails
+            found=$(git ls-remote origin "$base")
+            [ -n "$found" ] || exit 0
           fi
           git fetch --no-tags --depth=1 --no-recurse-submodules origin "$base"
           scripts/check-version-raise.sh FETCH_HEAD
