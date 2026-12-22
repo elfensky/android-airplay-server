@@ -94,6 +94,12 @@ Open findings of the .10 review, all rare:
 - The built-in mDNS responder leaves the old `_raop._tcp` PTR record in caches after a rename.
 - CI does not compare the first push of a new `release/**` branch with the last release.
 
+Casting from other apps, found on 2026-12-22:
+
+- `playlistInsert` is not implemented in UxPlay: it answers with an error. Plex on an iPad stopped at a song change, with `failed to identify current_playlist` in the log. The cause is likely, not proven: it needs a capture from an iPad. Plex on an iPhone uses `/stop` and a new `/play`, which works.
+- After a change of the AirPlay target in the middle of a Plex song, the receiver waited until the next song. Seen once, cause unknown.
+- Titles and covers for Plex music: the stream address has the server and the ID of the song, so the app could ask the Plex server for them. Not decided.
+
 Other items:
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.

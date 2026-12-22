@@ -13,6 +13,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.datasource.DefaultDataSource
@@ -33,6 +34,7 @@ data class PlaybackSnapshot(
     val speed: Float = 1f,
     val skipSilence: Boolean = false,
     val buffering: Boolean = false,
+    val ended: Boolean = false,
 ) {
     // a load after a seek is not a pause: a sender that polls rate 0 pauses itself (Kodi also reports 1 while caching)
     val senderRate get() = if (buffering && playWhenReady && ready) speed else rate
@@ -82,7 +84,8 @@ class AirPlayVideoPlayer(
 
     var onPlaybackInfo: ((PlaybackSnapshot) -> Unit)? = null
     var onVideoSize: ((width: Int, height: Int, aspect: Float) -> Unit)? = null
-    var onTitle: ((String?) -> Unit)? = null
+    /** Title, artist and cover from the stream, when it has them; soundOnly: the stream has no picture. */
+    var onMedia: ((metadata: MediaMetadata, soundOnly: Boolean) -> Unit)? = null
     var onEnded: (() -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
@@ -134,7 +137,8 @@ class AirPlayVideoPlayer(
         }
         override fun onPlaybackStateChanged(state: Int) {
             // At the end of the media, hold instead of ending the session, and let the
-            // sender decide what happens next.
+            // sender decide what happens next. The native side tells it with the event
+            // itemPlayedToEnd: Plex starts the next song only after this event.
             //
             // Why not end it: onEnded sets the finished sentinel (duration -1, see
             // _stopInternal). UxPlay answers the sender's next GET /playback-info by closing
@@ -169,9 +173,8 @@ class AirPlayVideoPlayer(
             // duration is usually established here (esp. hls): report so the held /play releases
             _reportPlaybackInfo()
         }
-        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-            onTitle?.invoke(mediaMetadata.title?.toString())
-        }
+        override fun onTracksChanged(tracks: Tracks) = _reportMedia()
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = _reportMedia()
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             if (videoSize.height == 0) return
             val width = (videoSize.width * videoSize.pixelWidthHeightRatio).toInt()
@@ -298,6 +301,14 @@ class AirPlayVideoPlayer(
         }
     }
 
+    private fun _reportMedia() {
+        val p = player ?: return
+        val tracks = p.currentTracks
+        // nothing is loaded yet, so it is not known if a picture comes
+        if (tracks.isEmpty) return
+        onMedia?.invoke(p.mediaMetadata, tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.containsType(C.TRACK_TYPE_VIDEO))
+    }
+
     private fun _reportPlaybackInfo() {
         val p = player ?: return
         val durationMs = p.duration
@@ -318,6 +329,7 @@ class AirPlayVideoPlayer(
                 speed = p.playbackParameters.speed,
                 skipSilence = p.skipSilenceEnabled,
                 buffering = p.playbackState == Player.STATE_BUFFERING,
+                ended = p.playbackState == Player.STATE_ENDED,
             )
         )
     }

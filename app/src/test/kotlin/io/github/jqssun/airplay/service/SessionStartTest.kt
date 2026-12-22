@@ -4,6 +4,9 @@ import android.app.Application
 import android.media.AudioManager
 import android.opengl.EGL14
 import android.opengl.EGLSurface
+import androidx.media3.common.MediaMetadata
+import io.github.jqssun.airplay.renderer.AirPlayVideoPlayer
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -66,5 +69,31 @@ class SessionStartTest {
     fun `a signal that comes after the last connection closed opens nothing`() {
         service.onVideoSessionPoll()
         assertNull(opened())
+    }
+
+    @Test
+    fun `music that comes as a video stream stays on the music screen between two songs`() {
+        val video = ReflectionHelpers.callInstanceMethod<AirPlayVideoPlayer>(service, "getAirPlayVideoPlayer")
+        val song = MediaMetadata.Builder().setTitle("Here Comes the Sun").setArtist("The Beatles").build()
+        service.onConnectionInit()
+        service.onVideoPlay("http://10.0.0.2/a.m3u8", 0f)
+        video.onMedia!!(song, true)
+        assertEquals(listOf(true, "Here Comes the Sun", "The Beatles"), service.run { listOf(soundOnly.value, trackInfo.value.title, trackInfo.value.artist) })
+
+        // the sender stops the old stream before it starts the next one
+        service.onVideoStop()
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        service.onVideoPlay("http://10.0.0.2/b.m3u8", 0f)
+        ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS)
+        assertEquals(true, service.soundOnly.value)
+
+        video.onMedia!!(MediaMetadata.EMPTY, false)
+        assertEquals(listOf(false, ""), service.run { listOf(soundOnly.value, trackInfo.value.title) })
+
+        video.onMedia!!(MediaMetadata.EMPTY, true)
+        assertEquals("Unknown", service.trackInfo.value.title)
+        service.onVideoStop()
+        ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS)
+        assertEquals(false, service.soundOnly.value)
     }
 }

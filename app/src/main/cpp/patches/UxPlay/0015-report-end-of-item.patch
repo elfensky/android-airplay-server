@@ -1,0 +1,106 @@
+diff --git a/lib/fcup_request.h b/lib/fcup_request.h
+index bbb2e75..736f717 100644
+--- a/lib/fcup_request.h
++++ b/lib/fcup_request.h
+@@ -67,19 +67,19 @@ char *create_fcup_request(const char *url, int request_id, const char *client_se
+     return plist_xml; //needs to be freed after use
+ }
+ 
+-int fcup_request(void *conn_opaque, const char *media_url, const char *client_session_id, int request_id) {
+-
+-    raop_conn_t *conn = (raop_conn_t *) conn_opaque;
+-    raop_t *raop = conn->raop;
+-    int datalen = 0;
++/* sends an event plist to the client on the reverse channel; frees the plist. Server thread only:
++   it reads the connection table, and another writer could break up a message */
++static int post_event(raop_t *raop, char *plist_xml, int datalen, const char *client_session_id) {
+     int requestlen = 0;
+ 
+     int socket_fd = httpd_get_connection_socket_by_type(raop->httpd, CONNECTION_TYPE_PTTH, 1);
+     
+-    logger_log(raop->logger, LOGGER_DEBUG, "fcup_request send socket = %d", socket_fd);
+-    
+-    /* create xml plist request data */
+-    char *plist_xml = create_fcup_request(media_url, request_id, client_session_id, &datalen);
++    logger_log(raop->logger, LOGGER_DEBUG, "event send socket = %d", socket_fd);
++    if (socket_fd <= 0) {
++        logger_log(raop->logger, LOGGER_ERR, "no reverse connection for an event");
++        free(plist_xml);
++        return -1;
++    }
+ 
+     /* use http_response tools for creating the reverse http request */
+     http_response_t *request = http_response_create();
+@@ -111,3 +111,22 @@ int fcup_request(void *conn_opaque, const char *media_url, const char *client_se
+                send_len, socket_fd);
+     return 0;
+ }
++
++int fcup_request(void *conn_opaque, const char *media_url, const char *client_session_id, int request_id) {
++    raop_conn_t *conn = (raop_conn_t *) conn_opaque;
++    int datalen = 0;
++    char *plist_xml = create_fcup_request(media_url, request_id, client_session_id, &datalen);
++    return post_event(conn->raop, plist_xml, datalen, client_session_id);
++}
++
++/* a client with a queue (Plex music) starts its next item only after this event */
++static int item_played_to_end_event(raop_t *raop, const char *client_session_id, const char *playback_uuid) {
++    char *plist_xml = NULL;
++    uint32_t datalen = 0;
++    plist_t root_node = plist_new_dict();
++    plist_dict_set_item(root_node, "type", plist_new_string("itemPlayedToEnd"));
++    plist_dict_set_item(root_node, "uuid", plist_new_string(playback_uuid));
++    plist_to_xml(root_node, &plist_xml, &datalen);
++    plist_free(root_node);
++    return post_event(raop, plist_xml, (int) datalen, client_session_id);
++}
+diff --git a/lib/http_handlers.h b/lib/http_handlers.h
+index 7fab019..62ecb16 100644
+--- a/lib/http_handlers.h
++++ b/lib/http_handlers.h
+@@ -398,6 +398,7 @@ http_handler_playback_info(raop_conn_t *conn, http_request_t *request, http_resp
+     //ayback_info.ready_to_play = true; // ???;
+     //ayback_info.playback_likely_to_keep_up = true;
+ 
++    playback_info.ended = false;
+     raop->callbacks.on_video_acquire_playback_info(raop->callbacks.cls, &playback_info);
+     if (playback_info.duration == -1.0) {
+         /* video has finished, reset */
+@@ -411,6 +412,13 @@ http_handler_playback_info(raop_conn_t *conn, http_request_t *request, http_resp
+         return;
+     }      
+ 
++    /* the client polls each second, also after the end: tell it once per end (a seek back starts anew) */
++    if (playback_info.ended && !raop->end_reported && raop->current_video >= 0) {
++        airplay_video_t *airplay_video = raop->airplay_video[raop->current_video];
++        item_played_to_end_event(raop, get_apple_session_id(airplay_video), get_playback_uuid(airplay_video));
++    }
++    raop->end_reported = playback_info.ended;
++
+     playback_info.num_loaded_time_ranges = 1; 
+     time_range_t time_ranges_loaded[1];
+     time_ranges_loaded[0].start = playback_info.position;
+diff --git a/lib/raop.c b/lib/raop.c
+index 07564e1..c8d9aaf 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -89,6 +89,7 @@ struct raop_s {
+     bool hls_support;
+     bool hls_pending;
+     void *video_play_conn;
++    bool end_reported;       /* the client knows that the current item has ended */
+   
+     /* used in digest authentication */
+     char *nonce;
+diff --git a/lib/raop.h b/lib/raop.h
+index ac7b69c..cc132c8 100644
+--- a/lib/raop.h
++++ b/lib/raop.h
+@@ -44,6 +44,7 @@ typedef struct playback_info_s {
+     double seek_duration;
+     float rate;
+     bool ready_to_play;
++    bool ended;              /* the player has reached the end of the item */
+     bool playback_buffer_empty;
+     bool playback_buffer_full;
+     bool playback_likely_to_keep_up;

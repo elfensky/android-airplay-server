@@ -27,14 +27,25 @@ So the position must be correct in the first answer after a seek (.7). A paused 
 
 ## Events
 
-The receiver can send `POST /event` on the reverse channel (`/reverse`). UxPlay uses it for `unhandledURLRequest` only (`lib/fcup_request.h`). Two more events were tested. The iPad accepted both, and neither one made YouTube play:
+The receiver can send `POST /event` on the reverse channel (`/reverse`). UxPlay uses it for `unhandledURLRequest` only (`lib/fcup_request.h`). Patch 0015 adds `itemPlayedToEnd`. Two more events were tested. The iPad accepted both, and neither one made YouTube play:
 
 | `type` | Other keys | Effect in the sender |
 |---|---|---|
 | `didSeek` | `position` (dictionary: `value`, `timescale`, `epoch`, `flags` = 1), `rate` (number) | Posts `SeekDidComplete` with a seek number of its own, not with the number of the pending seek |
 | `playbackLikelyToKeepUp` | `value` (boolean) | Posts `LikelyToKeepUp` or `UnlikelyToKeepUp`, only when the value changes |
 
-Names seen in the code and not tested: `timeJumped`, `rateChanged`, `stallCountChanged` (`value`), `loadedTimeRangesChanged` (`loadedTimeRanges`), `currentItemChanged`, `itemPlayedToEnd`, `itemRemoved`, `accessLogChanged`; `category` = `video` with `state` = `playing`, `stopped`, `loading` or `paused`; `action` = `play`, `pause`, `next` or `previous`.
+Names seen in the code and not tested: `timeJumped`, `rateChanged`, `stallCountChanged` (`value`), `loadedTimeRangesChanged` (`loadedTimeRanges`), `currentItemChanged`, `itemRemoved`, `accessLogChanged`; `category` = `video` with `state` = `playing`, `stopped`, `loading` or `paused`; `action` = `play`, `pause`, `next` or `previous`.
+
+### `itemPlayedToEnd`: the end of a song or video
+
+A position equal to the duration at rate 0 does not tell the sender that the item has ended. Plex on an iPhone then stays on the old song. The event is a flat dictionary:
+
+| Key | Value |
+|---|---|
+| `type` | `itemPlayedToEnd` |
+| `uuid` | The `uuid` of the item from `/play` |
+
+With this event, Plex starts the next song at once, and YouTube shows its end screen. The same data inside `item` or `params` has no effect. The receiver sends the event once for each end, also after a seek back. [tools/check_end_of_item.py](../tools/check_end_of_item.py) checks this without a phone.
 
 ## How to read the sender log
 

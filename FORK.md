@@ -58,12 +58,16 @@ Features:
 - Themes: white, night, and black for OLED screens, or the setting of the device. An accent colour for buttons and switches: eight colours or any colour code. The app changes its lightness where text needs it. The controls on a video or a cover stay white. A track without a cover shows on the accent colour.
 - The logs are in the settings, in the group "Developer", and no longer on the start screen.
 - The app opens, and other players pause, when a sender starts sound, picture, video or a PIN. Before, each short connection to the port did this, also from the Apple devices that check a receiver when it starts (#69).
+- Music that a sender plays as a video stream without a picture, for example from Plex, shows the music view. Before, the TV stayed black. The buttons on the TV also work: play and pause, 10 s back and forward, and the next or previous song on the sender.
+- The receiver tells the sender when a song or video has ended. Before, Plex did not start the next song.
 - The settings have a "Report a problem" group: the mail address support@drunik.be and the GitHub page of this fork, as buttons on a phone and as QR codes on a TV.
 - The settings have a "Donate" group for [Ko-fi](https://ko-fi.com/elfensky): a button on a phone or tablet, a QR code on a TV. A donation unlocks nothing: all features stay free.
-- The UxPlay patches have unique numbers (0010 to 0014).
+- The UxPlay patches have unique numbers (0010 to 0015).
 
 ## Known limits
 
+- Plex usually converts its music and then sends no title and no cover, so the music view shows "Unknown".
+- Plex on an iPad can stop at a song change: the sender adds the next song with `playlistInsert`, which UxPlay does not support ([docs/roadmap.md](docs/roadmap.md)).
 - The remote-control lookup (#108) accepts any answer on the local network. A hostile device on the same network could pause or skip the sender's playback.
 - On Android 6, the Let's Encrypt roots of #112 do not apply. Android reads that configuration only from Android 7.
 - A direct HTTP(S) video, for example from Safari (#86), does not apply the sender's audio language choice (#94). The YouTube app is not affected.

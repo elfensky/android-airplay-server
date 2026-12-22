@@ -84,9 +84,9 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     val dacpPlayer: Player? get() = service?.dacpPlayer
 
     fun audioScanBegin(forward: Boolean) {
-        service?.dacpController?.let { if (forward) it.beginFastForward() else it.beginRewind() }
+        service?.scanBegin(forward)
     }
-    fun audioScanEnd() { service?.dacpController?.playResume() }
+    fun audioScanEnd() { service?.scanEnd() }
 
     private val _clientVolume = MutableStateFlow(1f)
     val clientVolume: StateFlow<Float> = _clientVolume.asStateFlow()
@@ -384,8 +384,10 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
             _connectionCount.value = it.connectionCount.value
             _videoAspect.value = it.videoAspect.value
             _videoResolution.value = it.videoResolution.value
-            _audioOnly.value = it.audioOnly.value
-            val videoActive = it.videoPlaybackActive.value
+            // a video stream without a picture is music for every screen
+            val soundOnly = it.soundOnly.value
+            _audioOnly.value = it.audioOnly.value || soundOnly
+            val videoActive = it.videoPlaybackActive.value && !soundOnly
             val playSeq = it.videoPlaySeq.value
             if (playSeq != _lastVideoPlaySeq) {
                 // fresh /play (incl. back-to-back): drop stale overlay and scrub state
@@ -399,7 +401,7 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
                 _videoScrubPositionMs.value = null
             }
             _videoPlaybackActive.value = videoActive
-            _videoSessionPending.value = it.videoSessionPending()
+            _videoSessionPending.value = it.videoSessionPending() && !soundOnly
             _videoDownloadProgress.value = it.videoDownloader.progress.value
             if (videoActive) {
                 val info = it.videoPlaybackInfo.value
