@@ -33,8 +33,8 @@ android {
         applicationId = "ren.lav.airplay"
         minSdk = 23
         targetSdk = 37
-        versionCode = 3616
-        versionName = "0.0.36-elfensky.16"
+        versionCode = 3617
+        versionName = "0.0.36-elfensky.17"
 
         externalNativeBuild {
             cmake {
