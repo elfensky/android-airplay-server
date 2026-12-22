@@ -37,6 +37,8 @@
     <string name="cd_exit_fullscreen">Exit fullscreen</string>
     <string name="cd_cover_art">Cover art</string>
     <string name="cd_play_pause">Play/Pause</string>
+    <string name="cd_previous">Previous track</string>
+    <string name="cd_next">Next track</string>
     <string name="cd_rewind">Rewind</string>
     <string name="cd_fast_forward">Fast forward</string>
     <string name="volume_server">Receiver volume</string>
@@ -105,7 +107,7 @@
     <string name="setting_idle_preview">Idle screen preview</string>
     <string name="setting_idle_preview_desc">Show video surface while waiting for a connection</string>
     <string name="setting_auto_fullscreen">Enter fullscreen automatically</string>
-    <string name="setting_auto_fullscreen_desc">Enter fullscreen when a sender connects</string>
+    <string name="setting_auto_fullscreen_desc">Enter fullscreen when a sender mirrors its screen, or plays music on a TV</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_desc">System follows the device dark mode setting</string>
     <string name="setting_keep_screen_on">Keep screen on</string>

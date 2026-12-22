@@ -10,6 +10,10 @@ data class TrackInfo(
     val durationMs: Long = 0,
     val coverArt: Bitmap? = null,
 ) {
+    /** False when the current cover cannot be right for [other]. */
+    fun sharesCoverWith(other: TrackInfo): Boolean =
+        album == other.album && (album.isNotEmpty() || title == other.title)
+
     companion object {
         fun fromDmap(map: Map<String, Any>, existingArt: Bitmap? = null): TrackInfo {
             // DMAP data is often wrapped in mlit container

@@ -33,8 +33,8 @@ android {
         applicationId = "ren.lav.airplay"
         minSdk = 23
         targetSdk = 37
-        versionCode = 3610
-        versionName = "0.0.36-elfensky.10"
+        versionCode = 3611
+        versionName = "0.0.36-elfensky.11"
 
         externalNativeBuild {
             cmake {
@@ -90,6 +90,9 @@ android {
         compose = true
         prefab = true
     }
+
+    // TvMusicScreenTest renders a screen with the app's strings
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 tasks.register("applyUxplayPatches") {
@@ -142,6 +145,8 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     testImplementation(libs.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.media3.test.utils)

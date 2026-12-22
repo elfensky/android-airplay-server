@@ -180,6 +180,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         private set
     private val _mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var _coverArtBytes: ByteArray? = null
+    @Volatile private var _coverArtAt = 0L
     private var mediaSession: MediaSessionCompat? = null
     private var mediaReceiver: BroadcastReceiver? = null
     private var volumeReceiver: BroadcastReceiver? = null
@@ -912,16 +913,34 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     override fun onMetadata(data: ByteArray) {
         val map = DmapParser.parse(data)
-        val info = TrackInfo.fromDmap(map, _trackInfo.value.coverArt)
+        val previous = _trackInfo.value
+        val info = TrackInfo.fromDmap(map, previous.coverArt)
         _trackInfo.value = info
+        _mainHandler.removeCallbacks(_dropOldCover)
+        // a sender sends no message for "no cover", and the cover can come just before or after the track
+        if (info.coverArt != null && !previous.sharesCoverWith(info) &&
+            SystemClock.elapsedRealtime() - _coverArtAt > COVER_WAIT_MS) {
+            _mainHandler.postDelayed(_dropOldCover, COVER_WAIT_MS)
+        }
         if (info.durationMs > 0) _durationMs.value = info.durationMs
         _updateMediaMetadata()
         _refreshDacpPlayer()
         log("Track: ${info.artist} - ${info.title}")
     }
 
+    private val _dropOldCover = Runnable {
+        _coverArtBytes = null
+        _trackInfo.value = _trackInfo.value.copy(coverArt = null)
+        _updateMediaMetadata()
+        _refreshDacpPlayer()
+    }
+
     override fun onCoverArt(data: ByteArray) {
+        _coverArtAt = SystemClock.elapsedRealtime()
+        _mainHandler.removeCallbacks(_dropOldCover)
+        if (data.contentEquals(_coverArtBytes)) return
         val bmp = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return
+        log("Cover: ${bmp.width}x${bmp.height}, ${data.size / 1024} KB")
         _coverArtBytes = data
         _trackInfo.value = _trackInfo.value.copy(coverArt = bmp)
         _updateMediaMetadata()
@@ -1303,6 +1322,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
         // measured on iPadOS: the report of a pause comes after 0.3 s, of a quick resume after 4 s
         private const val PAUSE_REPORT_MS = 2_000L
+        // a real cover comes well within this time of its track
+        private const val COVER_WAIT_MS = 3_000L
         private const val AUDIO_CONFIG_DEBOUNCE_MS = 500L
         private const val SERVER_RESTART_DEBOUNCE_MS = 500L
 

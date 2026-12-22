@@ -53,6 +53,11 @@ Built in .10, each tested on the Mi Box S except where a line says otherwise.
 - [x] Box tests on 2026-12-22 with an iPad: sound returns at once after a seek (#81), music plays without stutter (#107), the AirPlay picker does not connect and so does not pause another player (#69), and the TV keys seek 10 s in both directions.
 - [x] One comment on each fixed upstream issue (84, 101, 110, 111), posted on 2026-12-22. Open: test results from a device without picture-in-picture (110) and from Android 14 (101).
 
+## TV music screen
+
+- [x] Full-screen music view for TVs ([design](tv-music-screen.md)), version .11.
+- [ ] Test on a TV box: the list is in the design. Read the cover size from the log.
+
 ## Later, not selected
 
 Open findings of the .10 review, all rare:
