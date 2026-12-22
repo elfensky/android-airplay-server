@@ -38,6 +38,8 @@ jobs:
           ! grep -rnE 'uses: +[A-Za-z]' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)'
 
       - name: A code change raises the version
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             base=$GITHUB_BASE_REF
@@ -46,7 +48,8 @@ jobs:
             base=refs/tags/v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
             # an assignment of its own: the step then fails when ls-remote fails
             found=$(git ls-remote origin "$base")
-            [ -n "$found" ] || exit 0
+            # no tag yet: compare with the branch before this push
+            [ -n "$found" ] || base=$BEFORE
           fi
           git fetch --no-tags --depth=1 --no-recurse-submodules origin "$base"
           scripts/check-version-raise.sh FETCH_HEAD
@@ -105,8 +108,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: v${{ needs.build.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - run: |
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+          found=$(git ls-remote origin "refs/tags/$TAG")
+          if [ -n "$found" ]; then
+            # another push can have made this tag during the build
+            git fetch --no-tags --depth=1 --no-recurse-submodules origin "refs/tags/$TAG"
+            scripts/check-version-raise.sh FETCH_HEAD
             echo "$TAG exists" >> "$GITHUB_STEP_SUMMARY"
           else
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
@@ -127,6 +138,11 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::start this workflow on a version tag: --ref v<version>"; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The tag is the version of its commit
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME is on version $version"; exit 1; }
 
       - name: Publish (GitHub)
         run: |

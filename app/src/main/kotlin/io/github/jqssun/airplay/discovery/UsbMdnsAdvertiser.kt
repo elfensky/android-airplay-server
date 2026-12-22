@@ -27,7 +27,7 @@ import kotlin.random.Random
  * every IPv6 address of the link in one packet and sends nothing past 1500 bytes. This one sends the IPv4 address only.
  */
 class UsbMdnsAdvertiser(
-    private val services: List<MdnsService>,
+    services: List<MdnsService>,
     private val lan: Boolean = false,
     private val onLink: (iface: String?, addr: Inet4Address?) -> Unit,
 ) {
@@ -40,6 +40,10 @@ class UsbMdnsAdvertiser(
     }
 
     private enum class State { CHECKING, ACTIVE, YIELDED }
+
+    private val original = services
+    private var services = services
+    private var copy = 1
 
     private val stopped = CountDownLatch(1)
     private val running get() = stopped.count > 0
@@ -184,7 +188,8 @@ class UsbMdnsAdvertiser(
         val data = packet.data.copyOf(packet.length)
         if ((_rd16(data, 2) and 0x8000) == 0) {
             // a probe for our names means another responder is about to claim them
-            if (_probes(data)) _foreignSeen(l)
+            // on a LAN the other device renames itself when we answer its probe
+            if (!lan && _probes(data)) _foreignSeen(l)
             else if (state == State.ACTIVE) _answer(l, InetSocketAddress(src, packet.port), data)
             return
         }
@@ -199,6 +204,16 @@ class UsbMdnsAdvertiser(
 
     private fun _foreignSeen(l: Link) {
         val now = SystemClock.elapsedRealtime()
+        if (lan) {
+            // on a LAN it is another device with our name, not a second responder of this device
+            copy++
+            services = original.map { it.copy(name = "${it.name} ($copy)") }
+            Log.i(TAG, "Name is taken on ${l.name}, trying \"${services.last().name}\"")
+            _check(now)
+            // two devices that start together must not pick the same name again and again
+            checkUntil += Random.nextLong(CHECK_QUERY_MS)
+            return
+        }
         foreignAt = now
         if (state == State.YIELDED) return
         if (state == State.ACTIVE) {

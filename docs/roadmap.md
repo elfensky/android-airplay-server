@@ -37,7 +37,7 @@ Closed on 2026-12-22. The iOS YouTube app stays paused after a drag on its progr
 
 Built in .10, each tested on the Mi Box S except where a line says otherwise.
 
-- [x] `POST /scrub?x` or `/rate?x` (no `=`) read a null pointer and stopped the app. Any device on the network could send it.
+- [x] `POST /scrub?x` (no `=`) or `/rate?value=nan` stopped the app. Any device on the network could send it.
 - [x] [#110](https://github.com/jqssun/android-airplay-server/issues/110) The app closed on Android 8 devices without picture-in-picture. Not tested on such a device: none is available.
 - [x] [#101](https://github.com/jqssun/android-airplay-server/issues/101) The receiver disappeared from the iPhone's list on Android 14. The setting is off by default, because it replaces Android's own discovery. The test covers discovery on Android 9, not the Android 14 fault.
 - [x] [#111](https://github.com/jqssun/android-airplay-server/issues/111) A video playlist URL without `.m3u8` did not play.
@@ -55,6 +55,7 @@ Built in .10, each tested on the Mi Box S except where a line says otherwise.
 ## Later, not selected
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.
+- A seek in a live stream still reports speed 0 while it loads, so the sender may pause. Not tested.
 - Take the audio focus only when a connection stays for a moment, so that a short check by an Apple device does not pause another player (#69).
 - [#80](https://github.com/jqssun/android-airplay-server/pull/80) Keep PIN-paired senders after a restart.
 - [#116](https://github.com/jqssun/android-airplay-server/issues/116) Wrong mirroring colours on some Fire TV devices. No test device.
