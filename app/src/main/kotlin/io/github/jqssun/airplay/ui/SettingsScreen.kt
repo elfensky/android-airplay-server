@@ -57,6 +57,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val requirePin by viewModel.pref(Prefs.REQUIRE_PIN).collectAsState()
     val allowNewConn by viewModel.pref(Prefs.ALLOW_NEW_CONN).collectAsState()
     val usbOnly by viewModel.pref(Prefs.USB_ONLY).collectAsState()
+    val ownMdns by viewModel.pref(Prefs.OWN_MDNS).collectAsState()
     val autoStart by viewModel.pref(Prefs.AUTO_START).collectAsState()
     val bootAutoStart by viewModel.pref(Prefs.BOOT_AUTO_START).collectAsState()
     val runInBackground by viewModel.pref(Prefs.RUN_IN_BACKGROUND).collectAsState()
@@ -141,6 +142,15 @@ fun SettingsScreen(viewModel: MainViewModel) {
             ),
             onValueChange = { viewModel.set(Prefs.USB_ONLY, it) }
         )
+
+        if (!usbOnly) {
+            SettingSwitch(
+                title = stringResource(R.string.setting_own_mdns),
+                description = stringResource(R.string.setting_own_mdns_desc),
+                checked = ownMdns,
+                onCheckedChange = { viewModel.set(Prefs.OWN_MDNS, it) }
+            )
+        }
 
         SettingSwitch(
             title = stringResource(R.string.setting_require_pin),

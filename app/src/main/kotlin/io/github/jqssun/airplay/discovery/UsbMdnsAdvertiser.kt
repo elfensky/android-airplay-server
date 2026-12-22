@@ -21,10 +21,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 /**
- * mDNS responder for usb tether links (usb0/ncm0/rndis0) on Android 16 and below
+ * mDNS responder for usb tether links (usb0/ncm0/rndis0) on Android 16 and below.
+ *
+ * With [lan], the same responder on one LAN link (Ethernet first, then Wi-Fi) in place of NsdManager: Android 14 puts
+ * every IPv6 address of the link in one packet and sends nothing past 1500 bytes. This one sends the IPv4 address only.
  */
 class UsbMdnsAdvertiser(
     private val services: List<MdnsService>,
+    private val lan: Boolean = false,
     private val onLink: (iface: String?, addr: Inet4Address?) -> Unit,
 ) {
     private class Link(val name: String, val addr: Inet4Address, val mask: Int, val socket: MulticastSocket) {
@@ -41,7 +45,7 @@ class UsbMdnsAdvertiser(
     private val running get() = stopped.count > 0
     private var thread: Thread? = null
     private val main = Handler(Looper.getMainLooper())
-    private val host = listOf("airplay-usb-%06x".format(Random.nextInt(0x1000000)), "local")
+    private val host = listOf((if (lan) "airplay-%06x" else "airplay-usb-%06x").format(Random.nextInt(0x1000000)), "local")
 
     private var link: Link? = null
     private var state = State.CHECKING
@@ -52,7 +56,7 @@ class UsbMdnsAdvertiser(
     private var nextAnnounce = 0L
 
     fun start() {
-        thread = Thread(::_loop, "usb-mdns").apply { isDaemon = true; start() }
+        thread = Thread(::_loop, if (lan) "lan-mdns" else "usb-mdns").apply { isDaemon = true; start() }
     }
 
     fun stop() {
@@ -86,7 +90,7 @@ class UsbMdnsAdvertiser(
                 if (running) _onPacket(l, packet)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "USB mDNS loop failed", e)
+            Log.w(TAG, "mDNS loop failed", e)
         } finally {
             link?.let {
                 _close(it)
@@ -96,7 +100,7 @@ class UsbMdnsAdvertiser(
     }
 
     private fun _scan(now: Long) {
-        val found = try { _findUsb() } catch (_: SocketException) { return }
+        val found = try { _findLink() } catch (_: SocketException) { return }
         val prev = link
         if (found?.first?.name == prev?.name && found?.second?.address == prev?.addr) return
         prev?.let(::_close)
@@ -108,8 +112,9 @@ class UsbMdnsAdvertiser(
 
     private fun _report(l: Link?) = main.post { if (running) onLink(l?.name, l?.addr) }
 
-    private fun _findUsb() = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-        .filter { USB_IFACE.matches(it.name) && it.isUp }
+    private fun _findLink() = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+        .filter { (if (lan) LAN_IFACE else USB_IFACE).matches(it.name) && it.isUp }
+        .sortedBy { it.name } // eth before wlan
         .firstNotNullOfOrNull { ni -> ni.interfaceAddresses.firstOrNull { it.address is Inet4Address }?.let { ni to it } }
 
     private fun _open(ni: NetworkInterface, ia: InterfaceAddress): Link? {
@@ -122,7 +127,7 @@ class UsbMdnsAdvertiser(
             socket.timeToLive = 255
             socket.soTimeout = RECEIVE_TIMEOUT_MS
             val prefix = ia.networkPrefixLength.toInt()
-            Log.i(TAG, "USB link ${ni.name} ${ia.address.hostAddress}/$prefix")
+            Log.i(TAG, "Link ${ni.name} ${ia.address.hostAddress}/$prefix")
             Link(ni.name, ia.address as Inet4Address, if (prefix <= 0) 0 else -1 shl (32 - prefix), socket)
         } catch (e: Exception) {
             socket.close()
@@ -340,6 +345,7 @@ class UsbMdnsAdvertiser(
     companion object {
         private const val TAG = "UsbMdnsAdvertiser"
         private val USB_IFACE = Regex("(usb|rndis|ncm)\\d+")
+        private val LAN_IFACE = Regex("(eth|wlan)\\d+")
         private const val MDNS_PORT = 5353
         private val GROUP = InetSocketAddress(InetAddress.getByName("224.0.0.251"), MDNS_PORT)
         private const val SCAN_MS = 2000L
