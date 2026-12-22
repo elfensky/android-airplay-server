@@ -112,7 +112,7 @@ Open points:
 - After a change of the AirPlay target in the middle of a Plex song, the receiver waited until the next song. Seen once, cause unknown.
 - The Immich app does not start a video over AirPlay. A Mac test receiver got the AirPlay connection and then no `/play` request, so the fault is in the app or in iOS, not in this receiver. Not tested with an Apple TV.
 - If a Plex song is sent to the receiver in its last second, the Plex server closes the stream early. The app reports a connection error and ends the session. Seen once.
-- Titles and covers for Plex music: the stream address has the server and the ID of the song, so the app could ask the Plex server for them. Not decided.
+- Titles and covers for Plex music: the stream address has the server and the ID of the song, so the app can ask the Plex server for them. Later enhancement, decided on 2026-12-22. It is code for one app only, and it can break when Plex changes.
 
 Other items:
 
