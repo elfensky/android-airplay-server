@@ -67,6 +67,7 @@ class TvMusicRulesTest {
 
     @Test
     fun `a fixed side does not change with the track or the time`() {
+        assertEquals(Prefs.LEFT, Prefs.COVER_SIDE.def)
         assertEquals(
             listOf(false, false, true, true),
             listOf(Prefs.LEFT, Prefs.RIGHT).flatMap { listOf(coverOnRight(it, 0, 0), coverOnRight(it, 1, 10 * 60_000L)) }
