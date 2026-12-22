@@ -69,6 +69,18 @@ Open findings of the .11 and .12 tests, all older than these versions:
 - A video start clears the song title only if the app was in audio mode.
 - No automated test covers the time until an old cover goes away, or the change from music to video and from mirroring to music.
 
+## Rename to Luftspiel
+
+Decided on 2026-12-22, for later: no date is set. The name is German for "air" and "play". All parts change in one version, so that people see one change and install again only once. It comes before a Google Play release, because an app on Google Play cannot change its package ID.
+
+- [ ] App name "Luftspiel" in the launcher, the notification, the settings and the debug build.
+- [ ] New icon and TV banner.
+- [ ] New package ID. Proposed: `ren.lav.luftspiel`. An installed app cannot update to it: each user installs the new app, removes the old one and sets it up again. Say this in the last release under the old name.
+- [ ] Listing title "Luftspiel: AirPlay for your TV" (30 characters, the limit of Google Play), with a new short and full description.
+- [ ] A repository that GitHub does not mark as a fork: the normal GitHub search does not show forks. Keep the commit history, the licence and the credit to the original project. Description: "Free AirPlay receiver for Android TV and TV boxes". Add topics.
+- [ ] New name, links and ADB commands in README.md, FORK.md, `docs/` and `tools/`.
+- [ ] Test on a TV box: install beside the old app, remove the old app, then connect. Both apps use port 7000.
+
 ## Google Play for TVs
 
 Goal: people with a Google TV or Android TV install the app from Google Play, without a computer. No Google rule against AirPlay receivers was found on 2026-12-22, and [another fork](https://play.google.com/store/apps/details?id=com.airback) is already there for TVs.
@@ -76,12 +88,12 @@ Goal: people with a Google TV or Android TV install the app from Google Play, wi
 - [ ] Ask upstream first to offer its Google Play app on TVs ([#65](https://github.com/jqssun/android-airplay-server/issues/65)). That is the smallest solution, but it does not bring the fixes of this fork.
 - [ ] If upstream does not do that, publish this fork. Before that:
   - [ ] Remove the video download from the Play version. Google [lists it as a violation](https://support.google.com/googleplay/android-developer/answer/9888072) when a streaming app saves copyrighted content without permission.
-  - [ ] Choose an own name and icon. AirPlay is a trademark of Apple: write only "works with AirPlay".
+  - [ ] Finish the [rename to Luftspiel](#rename-to-luftspiel): own name, icon and package ID. AirPlay is a trademark of Apple: say in the listing that the app is not affiliated with Apple.
   - [ ] After the rename to Luftspiel (Andrei, 2026-12-22): turn on GitHub Issues, and link the issues page in the settings group "Report a problem". Until then that link opens the repository, and reports come by mail.
   - [ ] Show in the listing what is different: the TV music view and the fixes. Google [rejects apps](https://support.google.com/googleplay/android-developer/answer/9899034) that only repeat another app.
   - [ ] Name the GPL licence, the source and the original authors in the listing.
   - [ ] Check the TV quality review, the forms for the foreground service and for "Display over other apps", and the [test rule](https://support.google.com/googleplay/android-developer/answer/14151465): 12 testers for 14 days for a personal account made after 2023-11-13.
-  - [ ] Decide the package ID and the signing key. Google Play signs with a key that it holds, unless the own key is uploaded. With another key, a Play version cannot update an installed GitHub version.
+  - [ ] Decide the signing key. Google Play signs with a key that it holds, unless the own key is uploaded. With another key, a Play version cannot update an installed GitHub version.
 
 Known risk: UxPlay calls the legal status of its FairPlay library unclear. A complaint can remove the app from Google Play.
 
