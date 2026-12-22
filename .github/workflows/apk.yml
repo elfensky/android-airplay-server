@@ -38,9 +38,15 @@ jobs:
           ! grep -rnE 'uses: +[A-Za-z]' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)'
 
       - name: A code change raises the version
-        if: github.event_name == 'pull_request'
         run: |
-          git fetch --no-tags --depth=1 --no-recurse-submodules origin "$GITHUB_BASE_REF"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base=$GITHUB_BASE_REF
+          else
+            # two pull requests can take the same number: compare with the commit that has this version's tag
+            base=refs/tags/v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+            [ -n "$(git ls-remote origin "$base")" ] || exit 0
+          fi
+          git fetch --no-tags --depth=1 --no-recurse-submodules origin "$base"
           scripts/check-version-raise.sh FETCH_HEAD
 
       - name: Native tests (UxPlay patch series, RTP buffer, timeline)
@@ -86,7 +92,7 @@ jobs:
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/release/app-release.aab
 
-  # tags the commit that was built and tested; a push without a new version keeps the existing tag
+  # tags the commit that was built and tested; a push that changes no shipped code keeps the existing tag
   tag:
     if: github.event_name == 'push'
     needs: build

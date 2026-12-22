@@ -14,6 +14,8 @@ This file holds the order of the work and the reason for that order. [FORK.md](.
   gh workflow run apk.yml --ref v0.0.36-elfensky.<N>
   ```
 
+  Always give `--ref`. Without it, GitHub starts the old workflow of `main`, which publishes. GitHub keeps a build for 90 days. After that, publish a new version. Do not use a `skip ci` marker: it also skips the tag.
+
 - **The next public release** contains phases 2 and 3.
 
 ## Phase 1: a test loop without public releases
