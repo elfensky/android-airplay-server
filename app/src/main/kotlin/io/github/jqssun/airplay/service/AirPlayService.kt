@@ -918,8 +918,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         val map = DmapParser.parse(data)
         val previous = _trackInfo.getAndUpdate { TrackInfo.fromDmap(map, it.coverArt) }
         val info = _trackInfo.value
-        _mainHandler.removeCallbacks(_dropOldCover)
-        // a sender sends no message for "no cover", and the cover can come just before or after the track
+        // a sender sends no message for "no cover", and the cover can come just before or after the track;
+        // only a new cover stops the wait, because a sender repeats its track messages
         if (info.coverArt != null && !previous.sharesCoverWith(info) &&
             SystemClock.elapsedRealtime() - _coverArtAt > COVER_BEFORE_TRACK_MS) {
             _mainHandler.postDelayed(_dropOldCover, COVER_WAIT_MS)
@@ -1328,7 +1328,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         // a real cover comes well within this time of its track
         private const val COVER_WAIT_MS = 3_000L
         // measured on iPadOS: 0.14 s; longer keeps the cover of a track that was skipped at once
-        private const val COVER_BEFORE_TRACK_MS = 1_000L
+        private const val COVER_BEFORE_TRACK_MS = 500L
         private const val AUDIO_CONFIG_DEBOUNCE_MS = 500L
         private const val SERVER_RESTART_DEBOUNCE_MS = 500L
 

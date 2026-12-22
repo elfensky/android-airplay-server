@@ -942,7 +942,7 @@ private fun AudioMiniController(viewModel: MainViewModel, visible: Boolean, onCl
     val context = LocalContext.current
     MiniController(
         player,
-        bitmapLoader = remember { DataSourceBitmapLoader.Builder(context).build() },
+        bitmapLoader = remember { DataSourceBitmapLoader.Builder(context).setMaximumOutputDimension(512).build() },
         onClick = onClick
     )
 }
