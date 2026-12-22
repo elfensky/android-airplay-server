@@ -82,7 +82,7 @@
     <string name="section_display">Display</string>
     <string name="section_decode">Playback</string>
     <string name="section_developer">Developer</string>
-    <string name="section_report">Report bugs</string>
+    <string name="section_report">Report a problem</string>
     <string name="section_donate">Donate</string>
 
     <!-- Settings: Server -->
@@ -227,12 +227,13 @@
     <string name="setting_benchmark_log_desc">Log stream stats to logcat: codec, FPS, bitrate, jitter, frames, drops</string>
 
     <!-- Settings: Donate -->
-    <string name="report_title">Something does not work?</string>
-    <string name="report_desc">Mail us what you did and what happened. The log helps: Developer, Logs, Export. The project is on GitHub.</string>
-    <string name="report_scan">Scan one of the codes with your phone.</string>
+    <string name="report_title">Something not working?</string>
+    <string name="report_desc">Email us what you did and what happened, with an optional log from Developer &gt; Logs &gt; Export. View the source code on GitHub.</string>
+    <string name="report_scan">Scan a code with your phone.</string>
+    <string name="report_email">Email</string>
     <string name="report_github">GitHub</string>
     <string name="report_qr_github">QR code for the GitHub page</string>
-    <string name="report_qr_mail">QR code for a mail to support</string>
+    <string name="report_qr_mail">QR code for an email to support</string>
     <string name="report_url" translatable="false">https://github.com/elfensky/android-airplay-server</string>
     <string name="report_mail" translatable="false">support@drunik.be</string>
     <string name="donate_title">Support this fork</string>

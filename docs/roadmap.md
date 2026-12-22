@@ -77,7 +77,7 @@ Goal: people with a Google TV or Android TV install the app from Google Play, wi
 - [ ] If upstream does not do that, publish this fork. Before that:
   - [ ] Remove the video download from the Play version. Google [lists it as a violation](https://support.google.com/googleplay/android-developer/answer/9888072) when a streaming app saves copyrighted content without permission.
   - [ ] Choose an own name and icon. AirPlay is a trademark of Apple: write only "works with AirPlay".
-  - [ ] After the rename to Luftspiel (Andrei, 2026-12-22): turn on GitHub Issues, and link the issues page in the settings group "Report bugs". Until then that link opens the repository, and reports come by mail.
+  - [ ] After the rename to Luftspiel (Andrei, 2026-12-22): turn on GitHub Issues, and link the issues page in the settings group "Report a problem". Until then that link opens the repository, and reports come by mail.
   - [ ] Show in the listing what is different: the TV music view and the fixes. Google [rejects apps](https://support.google.com/googleplay/android-developer/answer/9899034) that only repeat another app.
   - [ ] Name the GPL licence, the source and the original authors in the listing.
   - [ ] Check the TV quality review, the forms for the foreground service and for "Display over other apps", and the [test rule](https://support.google.com/googleplay/android-developer/answer/14151465): 12 testers for 14 days for a personal account made after 2023-11-13.

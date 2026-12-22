@@ -174,9 +174,9 @@ class AppScreensTest {
         remote()
         start()
         keys("roddddd")
-        rule.onNodeWithText("Report bugs").assertIsFocused()
+        rule.onNodeWithText("Report a problem").assertIsFocused()
         rule.onNodeWithContentDescription("QR code for the GitHub page").assertIsDisplayed()
-        rule.onNodeWithContentDescription("QR code for a mail to support").assertIsDisplayed()
+        rule.onNodeWithContentDescription("QR code for an email to support").assertIsDisplayed()
         picture("tv-report")
     }
 
@@ -188,7 +188,7 @@ class AppScreensTest {
         rule.onNodeWithText("GitHub").performScrollTo().performClick()
         assertEquals("https://github.com/elfensky/android-airplay-server", shadowOf(rule.activity).nextStartedActivity.dataString)
         picture("phone-report")
-        rule.onNodeWithText("support@drunik.be").performClick()
+        rule.onNodeWithText("Email").performClick()
         assertEquals("mailto:support@drunik.be", shadowOf(rule.activity).nextStartedActivity.dataString)
     }
 

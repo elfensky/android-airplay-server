@@ -1001,10 +1001,10 @@ private fun ReportBugs() {
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tv) {
-                        ReportCode(R.drawable.qr_mail, stringResource(R.string.report_qr_mail), mail, openMail)
+                        ReportCode(R.drawable.qr_mail, stringResource(R.string.report_qr_mail), stringResource(R.string.report_email), openMail)
                         ReportCode(R.drawable.qr_github, stringResource(R.string.report_qr_github), stringResource(R.string.report_github), openGithub)
                     } else {
-                        Button(openMail, Modifier.dpadFocus(CircleShape)) { Text(mail) }
+                        Button(openMail, Modifier.dpadFocus(CircleShape)) { Text(stringResource(R.string.report_email)) }
                         OutlinedButton(openGithub, Modifier.dpadFocus(CircleShape)) { Text(stringResource(R.string.report_github)) }
                     }
                 }

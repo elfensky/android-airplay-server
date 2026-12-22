@@ -58,7 +58,7 @@ Features:
 - Themes: white, night, and black for OLED screens, or the setting of the device. An accent colour for buttons and switches: eight colours or any colour code. The app changes its lightness where text needs it. The controls on a video or a cover stay white. A track without a cover shows on the accent colour.
 - The logs are in the settings, in the group "Developer", and no longer on the start screen.
 - The app opens, and other players pause, when a sender starts sound, picture, video or a PIN. Before, each short connection to the port did this, also from the Apple devices that check a receiver when it starts (#69).
-- The settings have a "Report bugs" group: the mail address support@drunik.be and the GitHub page of this fork, as buttons on a phone and as QR codes on a TV.
+- The settings have a "Report a problem" group: the mail address support@drunik.be and the GitHub page of this fork, as buttons on a phone and as QR codes on a TV.
 - The settings have a "Donate" group for [Ko-fi](https://ko-fi.com/elfensky): a button on a phone or tablet, a QR code on a TV. A donation unlocks nothing: all features stay free.
 - The UxPlay patches have unique numbers (0010 to 0014).
 
