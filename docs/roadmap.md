@@ -2,7 +2,7 @@
 
 This file holds the order of the work and the reason for that order. [FORK.md](../FORK.md) describes what the fork contains today.
 
-**State on 2026-12-22:** v0.0.36-elfensky.8 is the latest release. Upstream has merged nothing since v0.0.36 (2026-10-19).
+**State on 2026-12-22:** v0.0.36-elfensky.10 is the latest release. Upstream has merged nothing since v0.0.36 (2026-10-19).
 
 **Checks before each release:** native tests, JVM unit tests, `assembleRelease`, one test on a real TV box, and a code review.
 
@@ -16,7 +16,7 @@ This file holds the order of the work and the reason for that order. [FORK.md](.
 
   Always give `--ref`. Without it, GitHub starts the old workflow of `main`, which publishes. GitHub keeps a build for 90 days. After that, publish a new version. Do not use a `skip ci` marker: it also skips the tag.
 
-- **The next public release** contains phase 3. Phase 2 needed no change.
+- **The public release .10** contains phase 3. Phase 2 needed no change.
 
 ## Phase 1: a test loop without public releases
 
@@ -48,11 +48,21 @@ Built in .10, each tested on the Mi Box S except where a line says otherwise.
 
 ## Phase 4: release and announcement
 
-- [ ] Code review of everything after .4. The .5 to .8 changes had no independent review.
+- [x] Code review of everything after .4, by four models in three rounds. The result is in pull request 3.
+- [x] Release .10 on 2026-12-22. The APK that CI built was tested on the Mi Box S first, as an update of .8.
 - [x] Box tests on 2026-12-22 with an iPad: sound returns at once after a seek (#81), music plays without stutter (#107), the AirPlay picker does not connect and so does not pause another player (#69), and the TV keys seek 10 s in both directions.
 - [ ] One comment per fixed upstream issue or pull request. The maintainer of the fork approves each text before it is posted.
 
 ## Later, not selected
+
+Open findings of the .10 review, all rare:
+
+- `DacpController`: when a new sender takes over, a late lookup answer for the previous sender can pass the ID check, and a queued command can go to the new sender. Put the ID, the address and the port in one object, and let each command keep its own copy.
+- `/scrub?x=5&position=60` seeks to 5: the parser takes the first number, not `position`. No known sender does this.
+- The built-in mDNS responder leaves the old `_raop._tcp` PTR record in caches after a rename.
+- CI does not compare the first push of a new `release/**` branch with the last release.
+
+Other items:
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.
 - A seek in a live stream still reports speed 0 while it loads, so the sender may pause. Not tested.
