@@ -51,7 +51,7 @@ Built in .10, each tested on the Mi Box S except where a line says otherwise.
 - [x] Code review of everything after .4, by four models in three rounds. The result is in pull request 3.
 - [x] Release .10 on 2026-12-22. The APK that CI built was tested on the Mi Box S first, as an update of .8.
 - [x] Box tests on 2026-12-22 with an iPad: sound returns at once after a seek (#81), music plays without stutter (#107), the AirPlay picker does not connect and so does not pause another player (#69), and the TV keys seek 10 s in both directions.
-- [ ] One comment per fixed upstream issue or pull request. The maintainer of the fork approves each text before it is posted.
+- [x] One comment on each fixed upstream issue (84, 101, 110, 111), posted on 2026-12-22. Open: test results from a device without picture-in-picture (110) and from Android 14 (101).
 
 ## Later, not selected
 
