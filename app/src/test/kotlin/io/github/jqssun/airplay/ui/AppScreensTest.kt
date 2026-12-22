@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -147,6 +148,30 @@ class AppScreensTest {
         rule.onNodeWithText("Display").assertIsFocused()
         back()
         rule.onNodeWithText("Stop").assertIsFocused()
+    }
+
+    @Test
+    fun `the donation code is on the screen of a TV`() {
+        remote()
+        start()
+        keys("roddddd")
+        rule.onNodeWithText("Donate").assertIsFocused()
+        rule.onNodeWithContentDescription("QR code for the Ko-fi page").assertIsDisplayed()
+        rule.onNodeWithText("ko-fi.com/elfensky").assertIsDisplayed()
+        picture("tv-donate")
+        // no browser on a TV: the click must not stop the app
+        keys("ro")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a phone opens the donation page`() {
+        start()
+        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("Support this fork").performScrollTo()
+        picture("phone-donate")
+        rule.onNodeWithText("Support this fork").performClick()
+        assertEquals("https://ko-fi.com/elfensky", shadowOf(rule.activity).nextStartedActivity.dataString)
     }
 
     @Test

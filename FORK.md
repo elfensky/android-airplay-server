@@ -55,6 +55,7 @@ Features:
 - When mirroring stops and the sender stays connected, the black full-screen picture goes away.
 - The log shows the size of each cover.
 - New look for the start, settings, log and phone music screens, in the style of the TV music view: one colour, large text, and the receiver's name as the title, because people look for it on their iPhone. Buttons at the top replace the bar at the bottom. A wide screen shows the settings in groups. Android's own colours no longer change the look. The theme setting (#66) stays.
+- The settings have a "Donate" group with a link and a QR code for [Ko-fi](https://ko-fi.com/elfensky). A donation unlocks nothing: all features stay free.
 - The UxPlay patches have unique numbers (0010 to 0014).
 
 ## Known limits
