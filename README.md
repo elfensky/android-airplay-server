@@ -28,9 +28,9 @@ When a sender plays only sound, a TV shows a full-screen music view (this fork o
 | | |
 |---|---|
 | ![Album cover on the left, title, artist, album and progress on the right](docs/images/tv-music-cover.jpg) | ![The same view with rewind, previous, pause, next and fast forward buttons](docs/images/tv-music-controls.jpg) |
-| ![A long title in smaller text beside a light cover](docs/images/tv-music-long-title.jpg) | ![A track without a cover, with large text](docs/images/tv-music-no-cover.jpg) |
+| ![A long title in smaller text](docs/images/tv-music-long-title.jpg) | ![A track without a cover, with large text](docs/images/tv-music-no-cover.jpg) |
 
-Screenshots of version 0.0.36-elfensky.12 on a Mi Box S. The covers and artists are made up for these pictures.
+The app of version 0.0.36-elfensky.12 rendered these pictures. The covers are drawings, not the real album art.
 
 ## Compatibility
 
