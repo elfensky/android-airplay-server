@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
 import kotlinx.coroutines.delay
@@ -61,9 +62,12 @@ internal fun showsTvMusic(
     tv: Boolean, audioOnly: Boolean, connected: Boolean, mirroring: Boolean, video: Boolean, hasTrack: Boolean,
 ): Boolean = tv && audioOnly && connected && !mirroring && !video && hasTrack
 
-/** Burn-in protection: no edge stays in one place for longer than a track or ten minutes. */
-internal fun coverOnRight(trackNumber: Int, shownMs: Long): Boolean =
-    (trackNumber + shownMs / SIDE_SWAP_MS) % 2 == 1L
+/** With [Prefs.SWAP], no edge stays in one place for longer than a track or ten minutes (burn-in protection). */
+internal fun coverOnRight(side: String, trackNumber: Int, shownMs: Long): Boolean = when (side) {
+    Prefs.LEFT -> false
+    Prefs.RIGHT -> true
+    else -> (trackNumber + shownMs / SIDE_SWAP_MS) % 2 == 1L
+}
 
 /** The most characteristic colour of a cover, dark enough for white text. */
 internal fun coverColor(pixels: IntArray): Color {
@@ -110,6 +114,7 @@ fun TvMusicScreen(
     onScanBegin: (forward: Boolean) -> Unit,
     onScanEnd: () -> Unit,
     onExit: () -> Unit,
+    coverSide: String,
 ) {
     val progress by produceState(player.progress(), player) {
         while (true) {
@@ -119,7 +124,7 @@ fun TvMusicScreen(
     }
 
     // title and cover arrive one after the other: wait for both, so the old cover does not move with the new title
-    var shown by remember { mutableStateOf(Shown(track, coverRight = false)) }
+    var shown by remember { mutableStateOf(Shown(track, coverOnRight(coverSide, 0, 0))) }
     var trackNumber by remember { mutableIntStateOf(0) }
     var trackSince by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(track) {
@@ -129,7 +134,7 @@ fun TvMusicScreen(
             trackSince = SystemClock.elapsedRealtime()
         }
         while (true) {
-            shown = Shown(track, coverOnRight(trackNumber, SystemClock.elapsedRealtime() - trackSince))
+            shown = Shown(track, coverOnRight(coverSide, trackNumber, SystemClock.elapsedRealtime() - trackSince))
             delay(5_000)
         }
     }

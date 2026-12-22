@@ -118,6 +118,9 @@ object Prefs {
     val BENCHMARK_LOG = bool("benchmark_log", false, restart = true)
     val IDLE_PREVIEW = bool("idle_preview", false)
     val AUTO_FULLSCREEN = bool("auto_fullscreen", true)
+    // where the TV music screen puts the cover; SWAP protects OLED screens against burn-in
+    const val LEFT = "left"; const val RIGHT = "right"; const val SWAP = "swap"
+    val COVER_SIDE = str("cover_side", LEFT) { it in setOf(LEFT, RIGHT, SWAP) }
     val KEEP_SCREEN_ON = bool("keep_screen_on", true)
     val ADVERTISE_VIDEO = bool("advertise_video", true, restart = true)
     val ADVERTISE_MIRRORING = bool("advertise_mirroring", true, restart = true)

@@ -3,6 +3,7 @@ package io.github.jqssun.airplay.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import io.github.jqssun.airplay.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,8 +33,8 @@ class TvMusicRulesTest {
         assertEquals(
             listOf(false, false, true, false, true, false),
             listOf(
-                coverOnRight(0, 0), coverOnRight(0, 9 * minute), coverOnRight(0, 10 * minute),
-                coverOnRight(0, 20 * minute), coverOnRight(1, 0), coverOnRight(1, 10 * minute),
+                coverOnRight(Prefs.SWAP, 0, 0), coverOnRight(Prefs.SWAP, 0, 9 * minute), coverOnRight(Prefs.SWAP, 0, 10 * minute),
+                coverOnRight(Prefs.SWAP, 0, 20 * minute), coverOnRight(Prefs.SWAP, 1, 0), coverOnRight(Prefs.SWAP, 1, 10 * minute),
             )
         )
     }
@@ -62,5 +63,13 @@ class TvMusicRulesTest {
     @Test
     fun `a Japanese title counts double`() {
         assertEquals(listOf(5, 4, 7), listOf("Hello", "夜に", "Yoru 夜").map(::titleWidth))
+    }
+
+    @Test
+    fun `a fixed side does not change with the track or the time`() {
+        assertEquals(
+            listOf(false, false, true, true),
+            listOf(Prefs.LEFT, Prefs.RIGHT).flatMap { listOf(coverOnRight(it, 0, 0), coverOnRight(it, 1, 10 * 60_000L)) }
+        )
     }
 }
