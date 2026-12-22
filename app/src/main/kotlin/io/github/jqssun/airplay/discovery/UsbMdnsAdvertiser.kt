@@ -41,8 +41,9 @@ class UsbMdnsAdvertiser(
 
     private enum class State { CHECKING, ACTIVE, YIELDED }
 
-    private val original = services
-    private var services = services
+    // cut as on the wire, so that a compare with a received name works
+    private val original = services.map { it.copy(name = _clip(it.name, MAX_LABEL)) }
+    private var services = original
     private var copy = 1
 
     private val stopped = CountDownLatch(1)
@@ -206,8 +207,11 @@ class UsbMdnsAdvertiser(
         val now = SystemClock.elapsedRealtime()
         if (lan) {
             // on a LAN it is another device with our name, not a second responder of this device
+            // withdraw only what names our host: the other records can be the same as those of the other device
+            if (state == State.ACTIVE) _send(l, services.map(::_srv), goodbye = true)
             copy++
-            services = original.map { it.copy(name = "${it.name} ($copy)") }
+            val suffix = " ($copy)"
+            services = original.map { it.copy(name = _clip(it.name, MAX_LABEL - suffix.length) + suffix) }
             Log.i(TAG, "Name is taken on ${l.name}, trying \"${services.last().name}\"")
             _check(now)
             // two devices that start together must not pick the same name again and again
@@ -362,6 +366,7 @@ class UsbMdnsAdvertiser(
         private val USB_IFACE = Regex("(usb|rndis|ncm)\\d+")
         private val LAN_IFACE = Regex("(eth|wlan)\\d+")
         private const val MDNS_PORT = 5353
+        private const val MAX_LABEL = 63 // bytes, rfc 1035 2.3.4
         private val GROUP = InetSocketAddress(InetAddress.getByName("224.0.0.251"), MDNS_PORT)
         private const val SCAN_MS = 2000L
         private const val RECEIVE_TIMEOUT_MS = 250
@@ -399,11 +404,18 @@ private fun ByteArrayOutputStream._u16(v: Int) { write((v shr 8) and 0xFF); writ
 private fun ByteArrayOutputStream._u32(v: Int) { _u16(v ushr 16); _u16(v and 0xFFFF) }
 
 private fun ByteArrayOutputStream._label(s: String, max: Int) {
+    val b = _clip(s, max).toByteArray()
+    write(b.size)
+    write(b, 0, b.size)
+}
+
+/** Cuts [s] to [max] bytes of UTF-8 without a cut inside a character. */
+internal fun _clip(s: String, max: Int): String {
     val b = s.toByteArray()
-    var n = minOf(b.size, max)
-    if (n < b.size) while (n > 0 && (b[n].toInt() and 0xC0) == 0x80) n--
-    write(n)
-    write(b, 0, n)
+    if (b.size <= max) return s
+    var n = max
+    while (n > 0 && (b[n].toInt() and 0xC0) == 0x80) n--
+    return String(b, 0, n)
 }
 
 private fun _name(labels: List<String>) = _bytes {
