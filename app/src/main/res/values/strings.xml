@@ -129,10 +129,10 @@
     <string name="chip_home_screen">Home screen</string>
     <string name="chip_stay">Stay</string>
     <string name="setting_discovery">Discoverable over</string>
-    <string name="setting_discovery_all_desc">Advertise on all usable interfaces. Uses NsdManager.</string>
+    <string name="setting_discovery_all_desc">Advertise on all usable interfaces.</string>
     <string name="setting_discovery_usb_desc">Only advertise over USB tethering to enforce wired connection. Uses custom mDNS responder.</string>
     <string name="setting_own_mdns">Use the built-in mDNS responder</string>
-    <string name="setting_own_mdns_desc">Turn this on if senders stop seeing this device after some time. Advertises an IPv4 address only, on Ethernet if connected, else on Wi-Fi.</string>
+    <string name="setting_own_mdns_desc">Replaces NsdManager. Turn this on if senders stop seeing this device after some time. Advertises an IPv4 address only, on Ethernet if connected, else on Wi-Fi.</string>
     <string name="chip_all_networks">All networks</string>
     <string name="chip_usb_only">USB only</string>
     <string name="setting_resolution">Resolution</string>

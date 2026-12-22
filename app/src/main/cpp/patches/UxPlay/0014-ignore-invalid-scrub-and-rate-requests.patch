@@ -1,0 +1,88 @@
+diff --git a/lib/http_handlers.h b/lib/http_handlers.h
+index dc87c0a..9a8b3bf 100644
+--- a/lib/http_handlers.h
++++ b/lib/http_handlers.h
+@@ -16,6 +16,8 @@
+ 
+ /* this file is part of raop.c and should not be included in any other file */
+ 
++#include <math.h>
++
+ #include "airplay_video.h"
+ #include "fcup_request.h"
+ 
+@@ -102,23 +104,31 @@ http_handler_server_info(raop_conn_t *conn, http_request_t *request, http_respon
+     free(hw_addr);
+ }    
+ 
++/* reads the number after the first '=' of a request url; false if it is missing or not finite */
++static bool
++get_query_number(const char *url, float *number) {
++    const char *value = strchr(url, '=');
++    if (!value) {
++        return false;
++    }
++    char *end = NULL;
++    float parsed = strtof(++value, &end);
++    if (end == value || !isfinite(parsed)) {
++        return false;
++    }
++    *number = parsed;
++    return true;
++}
++
+ static void
+ http_handler_scrub(raop_conn_t *conn, http_request_t *request, http_response_t *response,
+                    char **response_data, int *response_datalen) {
+     raop_t *raop = conn->raop;
+     const char *url = http_request_get_url(request);
+-    const char *data = strstr(url, "?");
+     float scrub_position = 0.0f;
+-    if (data) {
+-        data++;
+-        const char *position = strstr(data, "=") + 1;
+-        char *end = NULL;
+-        double value = strtod(position, &end);
+-        if (end && end != position) {
+-            scrub_position = (float) value;
+-            logger_log(raop->logger, LOGGER_DEBUG, "http_handler_scrub: got position = %.6f",
+-                       scrub_position);	  
+-        }
++    if (!get_query_number(url, &scrub_position) || scrub_position < 0.0f) {
++        logger_log(raop->logger, LOGGER_INFO, "http_handler_scrub: ignored a request without a valid position");
++        return;
+     }
+     logger_log(raop->logger, LOGGER_DEBUG, "**********************SCRUB %f ***********************",scrub_position);
+     raop->callbacks.on_video_scrub(raop->callbacks.cls, scrub_position);
+@@ -130,18 +140,12 @@ http_handler_rate(raop_conn_t *conn, http_request_t *request, http_response_t *r
+ 
+     raop_t *raop = conn->raop;
+     const char *url = http_request_get_url(request);
+-    const char *data = strstr(url, "?");
+     float rate_value = 0.0f;
+-    if (data) {
+-        data++;
+-        const char *rate = strstr(data, "=") + 1;
+-        char *end = NULL;
+-        float value = strtof(rate, &end);
+-        if (end && end != rate) {
+-            rate_value =  value;
+-            logger_log(raop->logger, LOGGER_DEBUG, "http_handler_rate: got rate = %.6f", rate_value);
+-        }
++    if (!get_query_number(url, &rate_value)) {
++        logger_log(raop->logger, LOGGER_INFO, "http_handler_rate: ignored a request without a valid rate");
++        return;
+     }
++    logger_log(raop->logger, LOGGER_DEBUG, "http_handler_rate: got rate = %.6f", rate_value);
+     raop->callbacks.on_video_rate(raop->callbacks.cls, rate_value);
+ }
+ 
+@@ -986,7 +990,7 @@ http_handler_play(raop_conn_t *conn, http_request_t *request, http_response_t *r
+                                       start_position_seconds);
+         raop->callbacks.on_video_wait_ready(raop->callbacks.cls);
+     } else {
+-        logger_log(raop->logger, LOGGER_ERR, "Content-Location has unsupported form:\n%s\n", playback_location);
++        logger_log(raop->logger, LOGGER_ERR, "Content-Location has unsupported form");
+         goto play_error;
+     }
+ 
