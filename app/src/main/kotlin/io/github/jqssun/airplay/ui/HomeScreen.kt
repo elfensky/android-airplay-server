@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -237,17 +238,16 @@ private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Compos
     val art = track.coverArt
     // the cover gives the colour, so this screen is dark in the light theme too
     val window = (LocalContext.current as? Activity)?.window
-    DisposableEffect(window) {
-        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val before = bars?.isAppearanceLightStatusBars == true
-        bars?.isAppearanceLightStatusBars = false
-        onDispose { bars?.isAppearanceLightStatusBars = before }
-    }
+    val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    fun darkIcons(on: Boolean) = window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = on }
+    // an effect with a coroutine runs after the one of the activity, which sets the icons from the theme
+    LaunchedEffect(window, lightTheme) { darkIcons(false) }
+    DisposableEffect(window, lightTheme) { onDispose { darkIcons(lightTheme) } }
     AirPlayTheme(darkTheme = true) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             BoxWithConstraints(Modifier.fillMaxSize().background(remember(art) { art.fieldColor() })) {
                 // too short for the cover above the controls: split screen, or large text on a small phone
-                val short = maxHeight < 300.dp + 240.dp * LocalDensity.current.fontScale
+                val short = maxHeight < 340.dp + 240.dp * LocalDensity.current.fontScale
                 if (maxWidth > maxHeight || short) {
                     val coverWidth = minOf(maxHeight, maxWidth - CONTROLS_WIDTH)
                     val showCover = art != null && coverWidth >= 120.dp
@@ -405,7 +405,7 @@ private fun VolumeSlider(
 }
 
 // the five buttons and the space around them
-private val CONTROLS_WIDTH = 370.dp
+private val CONTROLS_WIDTH = 380.dp
 
 // sender has 16 volume steps above mute
 private const val CLIENT_VOLUME_STEP = 1f / 16
