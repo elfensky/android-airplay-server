@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -888,21 +890,41 @@ private fun <T> SettingSegmented(
 private fun Donate() {
     val url = stringResource(R.string.donate_url)
     val links = LocalUriHandler.current
+    val open = { runCatching { links.openUri(url) }; Unit }
+    val tv = isTv()
     ListItem(
-        modifier = Modifier
-            .dpadFocus(RectangleShape)
-            .clickable(role = Role.Button) { runCatching { links.openUri(url) } },
+        modifier = if (tv) Modifier.dpadFocus(RectangleShape).clickable(role = Role.Button, onClick = open) else Modifier,
         headlineContent = { Text(stringResource(R.string.donate_title)) },
         supportingContent = {
             Column {
                 Text(stringResource(R.string.donate_desc))
+                if (tv) Text(stringResource(R.string.donate_scan))
                 Spacer(Modifier.height(16.dp))
-                Image(painterResource(R.drawable.qr_donate), contentDescription = stringResource(R.string.donate_qr))
-                Spacer(Modifier.height(8.dp))
-                Text(url.removePrefix("https://"))
+                if (tv) {
+                    Image(painterResource(R.drawable.qr_donate), contentDescription = stringResource(R.string.donate_qr))
+                    Spacer(Modifier.height(8.dp))
+                    Text(url.removePrefix("https://"))
+                } else {
+                    KofiButton(open)
+                }
             }
         }
     )
+}
+
+/** The colours are those of Ko-fi, not of the theme. */
+@Composable
+private fun KofiButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Button(
+        onClick, Modifier.dpadFocus(shape), shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5D76E), contentColor = Color(0xFF202020)),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Image(painterResource(R.drawable.ic_kofi_cup), contentDescription = null)
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.donate_button), style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 @Composable

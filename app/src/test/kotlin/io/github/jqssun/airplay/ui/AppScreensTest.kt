@@ -168,9 +168,10 @@ class AppScreensTest {
     fun `a phone opens the donation page`() {
         start()
         rule.onNodeWithText("Settings").performClick()
-        rule.onNodeWithText("Support this fork").performScrollTo()
+        rule.onNodeWithText("Buy me a coffee").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("QR code for the Ko-fi page").assertDoesNotExist()
         picture("phone-donate")
-        rule.onNodeWithText("Support this fork").performClick()
+        rule.onNodeWithText("Buy me a coffee").performClick()
         assertEquals("https://ko-fi.com/elfensky", shadowOf(rule.activity).nextStartedActivity.dataString)
     }
 
