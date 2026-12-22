@@ -1,6 +1,9 @@
 package io.github.jqssun.airplay.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -20,16 +23,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -40,6 +48,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -58,6 +68,8 @@ import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
 import io.github.jqssun.airplay.ui.theme.accentField
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Mirroring and AirPlay video have their own screens; without a title or a cover there is nothing to show. */
 internal fun showsTvMusic(
@@ -96,20 +108,79 @@ internal fun coverColor(pixels: IntArray): Color {
 /** Length of a title in Latin letters: a Chinese, Japanese or Korean character is about twice as wide. */
 internal fun titleWidth(title: String): Int = title.length + title.count { it.code >= 0x2E80 }
 
-/** The colour beside this cover, or [noCover] without one. */
-internal fun Bitmap?.fieldColor(noCover: Color): Color {
-    if (this == null) return noCover
-    val small = Bitmap.createScaledBitmap(this, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX, true)
-    val pixels = IntArray(COLOR_SAMPLE_PX * COLOR_SAMPLE_PX)
-    small.getPixels(pixels, 0, COLOR_SAMPLE_PX, 0, 0, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX)
-    return coverColor(pixels)
+/** The one colour that fills most of an edge, or null if the edge has no such colour. */
+internal fun edgeColor(edge: IntArray): Color? {
+    fun List<Int>.mean() = IntArray(3) { c -> sumOf { it shr (16 - 8 * c) and 0xFF } / size }
+    // 3 bits per channel
+    val main = edge.groupBy { it and 0xE0E0E0 }.values.maxBy { it.size }.mean()
+    // noise can put one colour in several buckets, so count by distance
+    val near = edge.filter { p -> main.indices.all { c -> abs((p shr (16 - 8 * c) and 0xFF) - main[c]) <= EDGE_NOISE } }
+    return if (near.size < edge.size * EDGE_SHARE) null else near.mean().let { (r, g, b) -> Color(r, g, b) }
+}
+
+private fun contrast(a: Color, b: Color): Float =
+    (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+
+internal enum class CoverEdge { LEFT, RIGHT, BOTTOM }
+
+/** The area beside a cover. With [blends], [color] is the colour of the cover's edge, so the two can join without a line. */
+internal data class CoverField(val color: Color, val blends: Boolean = false) {
+    /** White or black, the one with more contrast: at least 4.5:1 on every colour. */
+    val content = if (color.luminance() > 0.179f) Color.Black else Color.White
+    /** For less important text: paler only where that stays above 4.5:1. */
+    val softContent = content.copy(alpha = 0.78f).let { if (contrast(it.compositeOver(color), color) >= 4.5f) it else content }
+}
+
+/** The field at [edge] of this cover, when the cover is cropped to [aspect]. */
+internal fun Bitmap.coverField(edge: CoverEdge, blend: Boolean, aspect: Float = 1f): CoverField {
+    val n = COLOR_SAMPLE_PX
+    val w = (height * aspect).roundToInt().coerceIn(1, width)
+    val h = (width / aspect).roundToInt().coerceIn(1, height)
+    val visible = Rect(0, 0, w, h).apply { offset((width - w) / 2, (height - h) / 2) }
+    val small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+    Canvas(small).drawBitmap(this, visible, Rect(0, 0, n, n), Paint(Paint.FILTER_BITMAP_FLAG))
+    val pixels = IntArray(n * n)
+    small.getPixels(pixels, 0, n, 0, 0, n, n)
+    if (!blend) return CoverField(coverColor(pixels))
+    val strip = IntArray(2 * n) {
+        val along = it % n
+        val depth = it / n
+        when (edge) {
+            CoverEdge.LEFT -> pixels[along * n + depth]
+            CoverEdge.RIGHT -> pixels[along * n + n - 1 - depth]
+            CoverEdge.BOTTOM -> pixels[(n - 1 - depth) * n + along]
+        }
+    }
+    return edgeColor(strip)?.let { CoverField(it, blends = true) } ?: CoverField(coverColor(pixels))
+}
+
+@Composable
+internal fun rememberCoverField(art: Bitmap?, edge: CoverEdge, blend: Boolean, accent: String, aspect: Float = 1f): CoverField =
+    remember(art, edge, blend, accent, aspect) { art?.coverField(edge, blend, aspect) ?: CoverField(accentField(accent)) }
+
+/** The edge between the cover and the text beside it. [coverFirst]: the cover is before the text in the row. */
+@Composable
+internal fun innerEdge(coverFirst: Boolean): CoverEdge =
+    if (coverFirst == (LocalLayoutDirection.current == LayoutDirection.Ltr)) CoverEdge.RIGHT else CoverEdge.LEFT
+
+/** Fades these edges of a cover into the field, if the colours match. */
+internal fun Modifier.blendInto(field: CoverField, vararg edges: CoverEdge): Modifier = if (!field.blends) this else drawWithContent {
+    drawContent()
+    edges.forEach { edge ->
+        val (start, end) = when (edge) {
+            CoverEdge.LEFT -> Offset(size.width * BLEND_DEPTH, 0f) to Offset.Zero
+            CoverEdge.RIGHT -> Offset(size.width * (1 - BLEND_DEPTH), 0f) to Offset(size.width, 0f)
+            CoverEdge.BOTTOM -> Offset(0f, size.height * (1 - BLEND_DEPTH)) to Offset(0f, size.height)
+        }
+        drawRect(Brush.linearGradient(listOf(field.color.copy(alpha = 0f), field.color), start, end))
+    }
 }
 
 internal data class Progress(val positionMs: Long, val durationMs: Long, val playing: Boolean)
 
 private data class Shown(val track: TrackInfo, val coverRight: Boolean)
 
-/** Full-screen music for a landscape TV: the cover fills the height, the rest is one colour from the cover. */
+/** Full-screen music for a landscape TV: the cover fills the height, the rest is one colour from the cover, if possible from its edge. */
 @Composable
 fun TvMusicScreen(
     track: TrackInfo,
@@ -119,6 +190,7 @@ fun TvMusicScreen(
     onExit: () -> Unit,
     coverSide: String,
     accent: String = Prefs.ACCENT.def,
+    blend: Boolean = Prefs.BLEND_COVER.def,
 ) {
     val progress by player.progressState()
 
@@ -162,10 +234,8 @@ fun TvMusicScreen(
 
     BackHandler { if (controlsVisible) controlsVisible = false else onExit() }
 
-    val fieldColor by animateColorAsState(
-        remember(shown.track.coverArt, accent) { shown.track.coverArt.fieldColor(accentField(accent)) },
-        tween(FADE_MS), label = "field"
-    )
+    val field = rememberCoverField(shown.track.coverArt, innerEdge(!shown.coverRight), blend, accent)
+    val fieldColor by animateColorAsState(field.color, tween(FADE_MS), label = "field")
     // the key that wakes the controls must not also press the button that then gets the focus
     var wakeKey by remember { mutableStateOf<Key?>(null) }
 
@@ -194,13 +264,18 @@ fun TvMusicScreen(
     ) {
         val textWidth = if (shown.track.coverArt == null) maxWidth * (1 - NO_COVER_SPACE) else maxWidth - maxHeight
         Crossfade(shown, animationSpec = tween(FADE_MS), label = "track") { s ->
-            Row(Modifier.fillMaxSize()) {
-                if (!s.coverRight) Cover(s.track.coverArt)
-                TrackText(s, progress, controlsVisible, Modifier.weight(1f).fillMaxHeight())
-                if (s.coverRight) Cover(s.track.coverArt)
+            // the track that fades out keeps its own colours
+            val edge = innerEdge(!s.coverRight)
+            val ownField = rememberCoverField(s.track.coverArt, edge, blend, accent)
+            CompositionLocalProvider(LocalContentColor provides ownField.content) {
+                Row(Modifier.fillMaxSize()) {
+                    if (!s.coverRight) Cover(s.track.coverArt, Modifier.blendInto(ownField, edge))
+                    TrackText(s, ownField, progress, controlsVisible, Modifier.weight(1f).fillMaxHeight())
+                    if (s.coverRight) Cover(s.track.coverArt, Modifier.blendInto(ownField, edge))
+                }
             }
         }
-        AnimatedVisibility(
+        CompositionLocalProvider(LocalContentColor provides field.content) { AnimatedVisibility(
             controlsVisible,
             modifier = Modifier
                 .align(if (shown.coverRight) Alignment.BottomStart else Alignment.BottomEnd)
@@ -237,7 +312,7 @@ fun TvMusicScreen(
                     onPress = { onScanBegin(true) }, onRelease = onScanEnd
                 )
             }
-        }
+        } }
     }
 }
 
@@ -253,8 +328,9 @@ internal fun Player?.progressState(): State<Progress> = produceState(progress(),
 @Composable
 internal fun ProgressLine(progress: Progress) {
     val fraction = (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
-    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.White))
+    val color = LocalContentColor.current
+    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(color.copy(alpha = 0.26f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(color))
     }
 }
 
@@ -273,19 +349,19 @@ private fun Shown.textPadding() = PaddingValues(
 )
 
 @Composable
-private fun Cover(art: Bitmap?) {
+private fun Cover(art: Bitmap?, modifier: Modifier) {
     // empty space instead, so the text still changes sides (burn-in)
     if (art == null) return Spacer(Modifier.fillMaxWidth(NO_COVER_SPACE))
     Image(
         bitmap = remember(art) { art.asImageBitmap() },
         contentDescription = stringResource(R.string.cd_cover_art),
         contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
+        modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).then(modifier)
     )
 }
 
 @Composable
-private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, modifier: Modifier) {
+private fun TrackText(s: Shown, field: CoverField, progress: Progress, controlsVisible: Boolean, modifier: Modifier) {
     val track = s.track
     val title = track.title.ifEmpty { stringResource(R.string.unknown_track) }
     // shortcut: size by title length, not by measured text; measure it if a title is ever cut on a real TV
@@ -299,7 +375,7 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
     Column(modifier.padding(s.textPadding()), verticalArrangement = Arrangement.Bottom) {
         Text(
             title,
-            color = Color.White, fontSize = titleSize.sp, lineHeight = (titleSize * 1.12f).sp, fontWeight = FontWeight.Bold,
+            fontSize = titleSize.sp, lineHeight = (titleSize * 1.12f).sp, fontWeight = FontWeight.Bold,
             maxLines = titleLines, overflow = TextOverflow.Ellipsis,
             // with large system text, the title loses a line before the progress line loses its place
             modifier = Modifier.weight(1f, fill = false),
@@ -308,7 +384,7 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
         if (track.artist.isNotEmpty()) {
             Text(
                 track.artist,
-                color = Color.White, fontSize = if (titleSize == 28) 18.sp else 22.sp, lineHeight = 28.sp,
+                fontSize = if (titleSize == 28) 18.sp else 22.sp, lineHeight = 28.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 12.dp)
             )
@@ -316,7 +392,7 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
         if (track.album.isNotEmpty()) {
             Text(
                 track.album,
-                color = Color.White.copy(alpha = 0.78f), fontSize = 17.sp, lineHeight = 22.sp,
+                color = field.softContent, fontSize = 17.sp, lineHeight = 22.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -327,8 +403,8 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
                 ProgressLine(progress)
                 AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut()) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatVideoTime(progress.positionMs), color = Color.White, fontSize = 14.sp)
-                        Text(formatVideoTime(progress.durationMs), color = Color.White, fontSize = 14.sp)
+                        Text(formatVideoTime(progress.positionMs), fontSize = 14.sp)
+                        Text(formatVideoTime(progress.durationMs), fontSize = 14.sp)
                     }
                 }
             }
@@ -349,6 +425,8 @@ internal fun RoundButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
+    val color = LocalContentColor.current
+    val onColor = if (color == Color.Black) Color.White else Color.Black
     val press by rememberUpdatedState(onPress)
     val release by rememberUpdatedState(onRelease)
     fun hold(down: Boolean) {
@@ -378,11 +456,11 @@ internal fun RoundButton(
                 })
             }
             .clip(CircleShape)
-            .background(if (focused || filled) Color.White else Color.Transparent)
+            .background(if (focused || filled) color else Color.Transparent)
             .border(3.dp, if (focused && filled) Color.Gray else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, Modifier.size(size * 0.56f), tint = if (focused || filled) Color.Black else Color.White)
+        Icon(icon, null, Modifier.size(size * 0.56f), tint = if (focused || filled) onColor else color)
     }
 }
 
@@ -398,6 +476,10 @@ private val PROGRESS_HEIGHT = 28.dp
 // white text then has a contrast of 7:1, and the paler album line stays above 4.5:1
 private const val MAX_LUMINANCE = 0.10f
 private const val COLOR_SAMPLE_PX = 56
+// how much of an edge must have one colour, and how far a channel (0 to 255) can be from it
+private const val EDGE_SHARE = 0.6f
+private const val EDGE_NOISE = 24
+private const val BLEND_DEPTH = 0.2f
 private const val NO_COVER_SPACE = 0.25f
 private const val SIDE_SWAP_MS = 10 * 60_000L
 private const val TRACK_SETTLE_MS = 400L
