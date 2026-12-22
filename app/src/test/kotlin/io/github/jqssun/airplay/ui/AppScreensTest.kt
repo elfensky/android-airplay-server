@@ -175,18 +175,18 @@ class AppScreensTest {
         start()
         keys("roddddd")
         rule.onNodeWithText("Report bugs").assertIsFocused()
-        rule.onNodeWithContentDescription("QR code for the GitHub issues page").assertIsDisplayed()
+        rule.onNodeWithContentDescription("QR code for the GitHub page").assertIsDisplayed()
         rule.onNodeWithContentDescription("QR code for a mail to support").assertIsDisplayed()
         picture("tv-report")
     }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun `a phone opens the issues page and a mail`() {
+    fun `a phone opens the GitHub page and a mail`() {
         start()
         rule.onNodeWithText("Settings").performClick()
-        rule.onNodeWithText("GitHub issues").performScrollTo().performClick()
-        assertEquals("https://github.com/elfensky/android-airplay-server/issues", shadowOf(rule.activity).nextStartedActivity.dataString)
+        rule.onNodeWithText("GitHub").performScrollTo().performClick()
+        assertEquals("https://github.com/elfensky/android-airplay-server", shadowOf(rule.activity).nextStartedActivity.dataString)
         picture("phone-report")
         rule.onNodeWithText("support@drunik.be").performClick()
         assertEquals("mailto:support@drunik.be", shadowOf(rule.activity).nextStartedActivity.dataString)

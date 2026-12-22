@@ -989,7 +989,7 @@ private fun ReportBugs() {
     val url = stringResource(R.string.report_url)
     val mail = stringResource(R.string.report_mail)
     val links = LocalUriHandler.current
-    val openIssues = { runCatching { links.openUri(url) }; Unit }
+    val openGithub = { runCatching { links.openUri(url) }; Unit }
     val openMail = { runCatching { links.openUri("mailto:$mail") }; Unit }
     val tv = isTv()
     ListItem(
@@ -1001,11 +1001,11 @@ private fun ReportBugs() {
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tv) {
-                        ReportCode(R.drawable.qr_issues, stringResource(R.string.report_qr_issues), stringResource(R.string.report_github), openIssues)
                         ReportCode(R.drawable.qr_mail, stringResource(R.string.report_qr_mail), mail, openMail)
+                        ReportCode(R.drawable.qr_github, stringResource(R.string.report_qr_github), stringResource(R.string.report_github), openGithub)
                     } else {
-                        Button(openIssues, Modifier.dpadFocus(CircleShape)) { Text(stringResource(R.string.report_github)) }
-                        OutlinedButton(openMail, Modifier.dpadFocus(CircleShape)) { Text(mail) }
+                        Button(openMail, Modifier.dpadFocus(CircleShape)) { Text(mail) }
+                        OutlinedButton(openGithub, Modifier.dpadFocus(CircleShape)) { Text(stringResource(R.string.report_github)) }
                     }
                 }
             }
