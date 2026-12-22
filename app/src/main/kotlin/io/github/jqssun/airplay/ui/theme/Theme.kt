@@ -75,6 +75,7 @@ fun AirPlayTheme(
     content: @Composable () -> Unit
 ) = MaterialTheme(colorScheme = remember(darkTheme, black, accent) { appColors(darkTheme, black, accent) }, content = content)
 
-/** For controls on a video or a cover: white, because the accent can vanish on a picture. */
+/** For controls on a video or a cover: white, or black on a light cover, because the accent can vanish on a picture. */
 @Composable
-internal fun PictureTheme(content: @Composable () -> Unit) = AirPlayTheme(darkTheme = true, accent = "#FFFFFF", content = content)
+internal fun PictureTheme(dark: Boolean = true, content: @Composable () -> Unit) =
+    AirPlayTheme(darkTheme = dark, accent = if (dark) "#FFFFFF" else "#000000", content = content)

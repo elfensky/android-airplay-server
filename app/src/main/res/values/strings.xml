@@ -88,6 +88,8 @@
     <!-- Settings: Server -->
     <string name="setting_server_name">Server name</string>
     <string name="setting_server_port">Server port</string>
+    <string name="setting_server_port_desc">Change this only if another app on this device uses the same port</string>
+    <string name="preview_on_sender">On an iPhone, iPad or Mac:</string>
     <string name="setting_auto_start">Start server automatically</string>
     <string name="setting_auto_start_desc">Start the AirPlay server when the app launches</string>
     <string name="setting_boot_auto_start">Start server at boot</string>
@@ -110,6 +112,10 @@
     <string name="setting_auto_fullscreen_desc">Enter fullscreen when a sender mirrors its screen, or plays music on a TV</string>
     <string name="setting_cover_side">Album cover side</string>
     <string name="setting_cover_side_desc">Side of the cover on the music screen. Swap changes it with each track and every 10 minutes, to protect an OLED TV against burn-in.</string>
+    <string name="setting_blend_cover">Music background</string>
+    <string name="setting_blend_cover_desc">Blended: the edge of the album cover continues beside it in the same color. A light cover then gives a light screen. Separate: a darker area with a clear edge. A cover whose edge has no main color is always separate.</string>
+    <string name="chip_blended">Blended</string>
+    <string name="chip_separate">Separate</string>
     <string name="chip_left">Left</string>
     <string name="chip_right">Right</string>
     <string name="chip_swap">Swap</string>
@@ -154,12 +160,12 @@
     <string name="chip_all_networks">All networks</string>
     <string name="chip_usb_only">USB only</string>
     <string name="setting_resolution">Resolution</string>
-    <string name="setting_resolution_desc">Video resolution advertised to senders</string>
+    <string name="setting_resolution_desc">Largest picture that senders are asked for. A larger one is sharper, and needs a faster device and network.</string>
     <string name="setting_resolution_placeholder">[W]x[H]</string>
     <string name="setting_resolution_width">Width</string>
     <string name="setting_resolution_height">Height</string>
     <string name="setting_max_fps">Maximum FPS</string>
-    <string name="setting_max_fps_desc">Maximum frame rate advertised to senders</string>
+    <string name="setting_max_fps_desc">Largest number of pictures per second that senders are asked for. More makes motion smoother, and needs a faster device and network.</string>
     <string name="setting_max_fps_placeholder">FPS</string>
     <string name="setting_overscanned">Overscanned</string>
     <string name="setting_overscanned_desc">Add pixel boundary for full-screen overscan displays</string>
@@ -173,7 +179,7 @@
 
     <!-- Settings: Decode -->
     <string name="setting_h265">H.265 (HEVC)</string>
-    <string name="setting_h265_desc">Auto only uses H.265 decoders known to work</string>
+    <string name="setting_h265_desc">A newer video format that needs less data for the same quality. Auto: only on decoders known to work, or where H.264 is too slow. On: whenever this device has a decoder. Off: always H.264. Choose Off if the picture is black or broken.</string>
     <string name="setting_enforce_sdr">MediaFormat.KEY_COLOR_TRANSFER</string>
     <string name="setting_enforce_sdr_desc">Tag video as limited SDR; disable to allow HDR sources to pass through</string>
     <string name="setting_sw_alac">Force software ALAC decoder</string>
@@ -184,6 +190,32 @@
     <string name="setting_sync_client_volume_desc">Use sender volume for receiver volume automatically</string>
     <string name="setting_remote_keys_to_sender">Control the sender with the remote</string>
     <string name="setting_remote_keys_to_sender_desc">While mirroring, OK/play/pause and next/previous on the TV remote are sent to the sender (iPhone, iPad or Mac)</string>
+
+    <!-- Settings: what a switch does in each position -->
+    <string name="boot_off">Senders find it after you open the app</string>
+    <string name="boot_on">Senders find it without opening the app</string>
+    <string name="background_off">The server stops when you leave the app, unless a sender is connected</string>
+    <string name="background_on">Senders find it while you use another app</string>
+    <string name="pause_other_off">Both play at the same time</string>
+    <string name="pause_other_on">The other app pauses</string>
+    <string name="own_mdns_off">Android tells senders about this device</string>
+    <string name="own_mdns_on">This app tells senders about this device</string>
+    <string name="pin_off">Everyone on your network can play here</string>
+    <string name="pin_on">The sender must type the code on this screen</string>
+    <string name="new_conn_off">The first sender stays, the new one is refused</string>
+    <string name="new_conn_on">The new sender takes over</string>
+    <string name="launch_off">The screen stays as it is</string>
+    <string name="launch_on">The app comes to the front</string>
+    <string name="fullscreen_off">The picture stays inside the app</string>
+    <string name="fullscreen_on">The picture fills the screen</string>
+    <string name="overscanned_off">A TV that cuts the edge loses a part of the picture</string>
+    <string name="overscanned_on">An empty border is cut instead, and the picture stays whole</string>
+    <string name="sw_decoder_off">The decoder of this device</string>
+    <string name="sw_decoder_on">The decoder in this app. Try it if the sound stutters or is missing.</string>
+    <string name="sync_volume_off">Two volumes that you set separately</string>
+    <string name="sync_volume_on">One volume: both move together</string>
+    <string name="remote_keys_off">The keys do nothing on the sender</string>
+    <string name="remote_keys_on">The keys play, pause and skip on the sender</string>
 
     <!-- Settings: Developer -->
     <string name="setting_logs_desc">Look at, export or clear the log, for example for a bug report</string>

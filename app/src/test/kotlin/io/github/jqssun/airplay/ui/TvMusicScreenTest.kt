@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
@@ -51,6 +53,8 @@ class TvMusicScreenTest {
     private var track by mutableStateOf(TrackInfo("Paper Lanterns", "Ilse Marlowe", "Quarter Turns", coverArt = cover))
     private var exits = 0
     private var side = Prefs.SWAP
+    private var blend = true
+    private var direction = LayoutDirection.Ltr
     private val player = DacpPlayer(
         Looper.getMainLooper(), { playerCalls++; null },
         { DacpPlayer.Snapshot(track, null, durationMs = 234_000, playing = true, active = true) },
@@ -71,8 +75,10 @@ class TvMusicScreenTest {
 
     private fun start(fontScale: Float = 1f) {
         rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                TvMusicScreen(track, player, {}, {}, { exits++ }, side)
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalLayoutDirection provides direction
+            ) {
+                TvMusicScreen(track, player, {}, {}, { exits++ }, side, blend = blend)
             }
         }
         idle(2_000)
@@ -116,6 +122,49 @@ class TvMusicScreenTest {
         assertEquals(listOf("left", "right"), listOf(first.coverSide(), second.coverSide()))
         // edge to edge: the lower colour of the cover reaches the last line
         assertEquals(cover.getPixel(0, 599), first.getPixel(20, first.height - 2))
+    }
+
+    // blue on the left, yellow on the right
+    private val twoColours = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888).apply {
+        eraseColor(Color.BLUE)
+        Canvas(this).drawRect(300f, 0f, 600f, 600f, android.graphics.Paint().apply { color = Color.YELLOW })
+    }
+
+    @Test
+    fun `the cover goes over into the area beside it without a line`() {
+        track = track.copy(coverArt = twoColours)
+        side = Prefs.LEFT
+        start()
+        val left = picture("blend-light")
+        assertEquals(List(3) { Color.YELLOW }, listOf(-3, 0, 3).map { left.getPixel(left.height + it, 100) })
+    }
+
+    @Test
+    fun `the area takes the edge that it touches`() {
+        track = track.copy(coverArt = twoColours)
+        side = Prefs.RIGHT
+        start()
+        assertEquals(Color.BLUE, picture("blend-dark").getPixel(100, 100))
+    }
+
+    @Test
+    fun `from right to left the first cover is on the right`() {
+        track = track.copy(coverArt = twoColours)
+        side = Prefs.LEFT
+        direction = LayoutDirection.Rtl
+        start()
+        assertEquals(Color.BLUE, picture("blend-rtl").getPixel(100, 100))
+    }
+
+    @Test
+    fun `without blending the area is darker and has a clear edge`() {
+        track = track.copy(coverArt = twoColours)
+        side = Prefs.LEFT
+        blend = false
+        start()
+        val image = picture("separate")
+        assertEquals(Color.YELLOW, image.getPixel(image.height - 3, 100))
+        assertTrue(Color.luminance(image.getPixel(image.height + 3, 100)) <= 0.11f)
     }
 
     @Test

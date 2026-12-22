@@ -59,6 +59,8 @@ import java.io.File
 private const val TV = "w960dp-h540dp-land-television-xhdpi"
 private const val PHONE = "w411dp-h891dp-port-xhdpi"
 private const val SMALL_PHONE = "w360dp-h640dp-port-xhdpi"
+// long enough for all settings
+private const val LONG_PHONE = "w411dp-h7000dp-port-mdpi"
 private const val PHONE_LANDSCAPE = "w891dp-h411dp-land-xhdpi"
 private const val SMALL_LANDSCAPE = "w640dp-h360dp-land-xhdpi"
 private const val TABLET = "w1024dp-h768dp-land-xhdpi"
@@ -221,7 +223,8 @@ class AppScreensTest {
     fun `the remote changes a setting`() {
         remote()
         start()
-        keys("roddrro")
+        // right lands on the first setting, down on the last picture of the next one
+        keys("roddrdlo")
         assertEquals(Prefs.RIGHT, viewModel.pref(Prefs.COVER_SIDE).value)
         picture("tv-cover-side")
     }
@@ -311,6 +314,27 @@ class AppScreensTest {
         rule.onNodeWithText("Settings").performClick()
         rule.waitForIdle()
         picture("phone-settings-light")
+    }
+
+    @Test
+    @Config(qualifiers = LONG_PHONE)
+    fun `the settings show what each position does`() {
+        start()
+        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("The picture fills the screen", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Separate").performClick()
+        assertEquals(false, viewModel.pref(Prefs.BLEND_COVER).value)
+        rule.onNodeWithText("Separate").assertIsSelected()
+        picture("all-settings")
+    }
+
+    @Test
+    @Config(qualifiers = LONG_PHONE)
+    fun `the settings in the light theme`() {
+        start(dark = false)
+        rule.onNodeWithText("Settings").performClick()
+        rule.waitForIdle()
+        picture("all-settings-light")
     }
 
     @Test

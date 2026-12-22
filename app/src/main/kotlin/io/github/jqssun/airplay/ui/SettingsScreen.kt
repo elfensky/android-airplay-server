@@ -70,6 +70,7 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
     val idlePreview by viewModel.pref(Prefs.IDLE_PREVIEW).collectAsState()
     val autoFullscreen by viewModel.pref(Prefs.AUTO_FULLSCREEN).collectAsState()
     val coverSide by viewModel.pref(Prefs.COVER_SIDE).collectAsState()
+    val blendCover by viewModel.pref(Prefs.BLEND_COVER).collectAsState()
     val keepScreenOn by viewModel.pref(Prefs.KEEP_SCREEN_ON).collectAsState()
     val advertiseVideo by viewModel.pref(Prefs.ADVERTISE_VIDEO).collectAsState()
     val advertiseMirroring by viewModel.pref(Prefs.ADVERTISE_MIRRORING).collectAsState()
@@ -121,11 +122,13 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 value = serverName,
                 onCommit = { viewModel.set(Prefs.SERVER_NAME, it) }
             )
+            NameOnSender(serverName)
 
             SettingTextField(
                 label = stringResource(R.string.setting_server_port),
                 value = serverPort.toString(),
                 onCommit = { viewModel.set(Prefs.SERVER_PORT, it.toInt()) },
+                description = stringResource(R.string.setting_server_port_desc),
                 range = Prefs.SERVER_PORT.range
             )
 
@@ -133,31 +136,37 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 title = stringResource(R.string.setting_boot_auto_start),
                 description = stringResource(R.string.setting_boot_auto_start_desc),
                 checked = bootAutoStart,
-                onCheckedChange = { viewModel.set(Prefs.BOOT_AUTO_START, it) }
+                onCheckedChange = { viewModel.set(Prefs.BOOT_AUTO_START, it) },
+                off = Effect(stringResource(R.string.boot_off), homeTiles(ready = false, afterStart = true)),
+                on = Effect(stringResource(R.string.boot_on), homeTiles(ready = true, afterStart = true))
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_run_in_background),
                 description = stringResource(R.string.setting_run_in_background_desc),
                 checked = runInBackground,
-                onCheckedChange = { viewModel.set(Prefs.RUN_IN_BACKGROUND, it) }
+                onCheckedChange = { viewModel.set(Prefs.RUN_IN_BACKGROUND, it) },
+                off = Effect(stringResource(R.string.background_off), otherApp(ready = false)),
+                on = Effect(stringResource(R.string.background_on), otherApp(ready = true))
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_pause_other_audio),
                 description = stringResource(R.string.setting_pause_other_audio_desc),
                 checked = pauseOtherAudio,
-                onCheckedChange = { viewModel.set(Prefs.PAUSE_OTHER_AUDIO, it) }
+                onCheckedChange = { viewModel.set(Prefs.PAUSE_OTHER_AUDIO, it) },
+                off = Effect(stringResource(R.string.pause_other_off), twoPlayers(otherPauses = false)),
+                on = Effect(stringResource(R.string.pause_other_on), twoPlayers(otherPauses = true))
             )
         }
         group(R.string.section_connection) {
-            SettingSegmented(
+            SettingPictures(
                 title = stringResource(R.string.setting_discovery),
-                summary = stringResource(if (usbOnly) R.string.setting_discovery_usb_desc else R.string.setting_discovery_all_desc),
+                description = stringResource(if (usbOnly) R.string.setting_discovery_usb_desc else R.string.setting_discovery_all_desc),
                 value = usbOnly,
                 options = listOf(
-                    false to stringResource(R.string.chip_all_networks),
-                    true to stringResource(R.string.chip_usb_only),
+                    Choice(false, stringResource(R.string.chip_all_networks), networks(all = true)),
+                    Choice(true, stringResource(R.string.chip_usb_only), networks(all = false)),
                 ),
                 onValueChange = { viewModel.set(Prefs.USB_ONLY, it) }
             )
@@ -167,7 +176,9 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                     title = stringResource(R.string.setting_own_mdns),
                     description = stringResource(R.string.setting_own_mdns_desc),
                     checked = ownMdns,
-                    onCheckedChange = { viewModel.set(Prefs.OWN_MDNS, it) }
+                    onCheckedChange = { viewModel.set(Prefs.OWN_MDNS, it) },
+                    off = Effect(stringResource(R.string.own_mdns_off)),
+                    on = Effect(stringResource(R.string.own_mdns_on))
                 )
             }
 
@@ -175,14 +186,18 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 title = stringResource(R.string.setting_require_pin),
                 description = stringResource(R.string.setting_require_pin_desc),
                 checked = requirePin,
-                onCheckedChange = { viewModel.set(Prefs.REQUIRE_PIN, it) }
+                onCheckedChange = { viewModel.set(Prefs.REQUIRE_PIN, it) },
+                off = Effect(stringResource(R.string.pin_off), sentPicture),
+                on = Effect(stringResource(R.string.pin_on), pinCode)
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_allow_new_conn),
                 description = stringResource(R.string.setting_allow_new_conn_desc),
                 checked = allowNewConn,
-                onCheckedChange = { viewModel.set(Prefs.ALLOW_NEW_CONN, it) }
+                onCheckedChange = { viewModel.set(Prefs.ALLOW_NEW_CONN, it) },
+                off = Effect(stringResource(R.string.new_conn_off), twoSenders(secondPlays = false)),
+                on = Effect(stringResource(R.string.new_conn_on), twoSenders(secondPlays = true))
             )
 
             val ctx = LocalContext.current
@@ -210,24 +225,31 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                     ),
                 headlineContent = { Text(stringResource(R.string.setting_launch_on_connect)) },
                 supportingContent = {
-                    Text(stringResource(
-                        if (needsOverlayPermission) R.string.setting_launch_on_connect_no_permission
-                        else R.string.setting_launch_on_connect_desc
-                    ))
+                    Column {
+                        Text(stringResource(
+                            if (needsOverlayPermission) R.string.setting_launch_on_connect_no_permission
+                            else R.string.setting_launch_on_connect_desc
+                        ))
+                        OffAndOn(
+                            autoLaunch,
+                            off = Effect(stringResource(R.string.launch_off), homeTiles()),
+                            on = Effect(stringResource(R.string.launch_on), sentPicture)
+                        )
+                    }
                 },
                 trailingContent = {
                     Switch(checked = autoLaunch, onCheckedChange = null)
                 }
             )
 
-            SettingChips(
+            SettingPictures(
                 title = stringResource(R.string.setting_after_session),
                 description = stringResource(R.string.setting_after_session_desc),
                 value = afterSession,
                 options = listOf(
-                    Prefs.PREVIOUS to stringResource(R.string.chip_previous_screen),
-                    Prefs.HOME to stringResource(R.string.chip_home_screen),
-                    Prefs.STAY to stringResource(R.string.chip_stay),
+                    Choice(Prefs.PREVIOUS, stringResource(R.string.chip_previous_screen), otherApp()),
+                    Choice(Prefs.HOME, stringResource(R.string.chip_home_screen), homeTiles()),
+                    Choice(Prefs.STAY, stringResource(R.string.chip_stay), receiverScreen),
                 ),
                 onValueChange = { viewModel.set(Prefs.AFTER_SESSION, it) }
             )
@@ -237,22 +259,35 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 title = stringResource(R.string.setting_auto_fullscreen),
                 description = stringResource(R.string.setting_auto_fullscreen_desc),
                 checked = autoFullscreen,
-                onCheckedChange = { viewModel.set(Prefs.AUTO_FULLSCREEN, it) }
+                onCheckedChange = { viewModel.set(Prefs.AUTO_FULLSCREEN, it) },
+                off = Effect(stringResource(R.string.fullscreen_off), pictureInApp),
+                on = Effect(stringResource(R.string.fullscreen_on), sentPicture)
             )
 
             if (isTv()) {
-                SettingChips(
+                SettingPictures(
                     title = stringResource(R.string.setting_cover_side),
                     description = stringResource(R.string.setting_cover_side_desc),
                     value = coverSide,
                     options = listOf(
-                        Prefs.LEFT to stringResource(R.string.chip_left),
-                        Prefs.RIGHT to stringResource(R.string.chip_right),
-                        Prefs.SWAP to stringResource(R.string.chip_swap),
+                        Choice(Prefs.LEFT, stringResource(R.string.chip_left), music(blendCover)),
+                        Choice(Prefs.RIGHT, stringResource(R.string.chip_right), music(blendCover, coverRight = true)),
+                        Choice(Prefs.SWAP, stringResource(R.string.chip_swap), music(blendCover, swaps = true)),
                     ),
                     onValueChange = { viewModel.set(Prefs.COVER_SIDE, it) }
                 )
             }
+
+            SettingPictures(
+                title = stringResource(R.string.setting_blend_cover),
+                description = stringResource(R.string.setting_blend_cover_desc),
+                value = blendCover,
+                options = listOf(
+                    Choice(true, stringResource(R.string.chip_blended), music(blend = true)),
+                    Choice(false, stringResource(R.string.chip_separate), music(blend = false)),
+                ),
+                onValueChange = { viewModel.set(Prefs.BLEND_COVER, it) }
+            )
 
             SettingResolution(
                 value = resolution,
@@ -266,6 +301,7 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 presets = listOf("24" to "24", "30" to "30", "60" to "60", "120" to "120"),
                 placeholder = stringResource(R.string.setting_max_fps_placeholder),
                 keyboardType = KeyboardType.Number,
+                picture = motion(maxFps),
                 onValueChange = { it.toIntOrNull()?.let { v -> viewModel.set(Prefs.MAX_FPS, v) } }
             )
 
@@ -273,19 +309,21 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 title = stringResource(R.string.setting_overscanned),
                 description = stringResource(R.string.setting_overscanned_desc),
                 checked = overscanned,
-                onCheckedChange = { viewModel.set(Prefs.OVERSCANNED, it) }
+                onCheckedChange = { viewModel.set(Prefs.OVERSCANNED, it) },
+                off = Effect(stringResource(R.string.overscanned_off), overscan(border = false)),
+                on = Effect(stringResource(R.string.overscanned_on), overscan(border = true))
             )
 
-            SettingChips(
+            SettingPictures(
                 title = stringResource(R.string.setting_theme),
                 description = stringResource(R.string.setting_theme_desc),
                 value = theme,
                 options = listOf(
-                    Prefs.AUTO to stringResource(R.string.chip_system),
-                    Prefs.LIGHT to stringResource(R.string.chip_light),
-                    Prefs.DARK to stringResource(R.string.chip_dark),
-                    Prefs.BLACK to stringResource(R.string.chip_black),
-                ),
+                    Prefs.AUTO to R.string.chip_system,
+                    Prefs.LIGHT to R.string.chip_light,
+                    Prefs.DARK to R.string.chip_dark,
+                    Prefs.BLACK to R.string.chip_black,
+                ).map { (key, label) -> Choice(key, stringResource(label), theme(key, accent)) },
                 onValueChange = { viewModel.set(Prefs.THEME, it) }
             )
 
@@ -304,28 +342,36 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 title = stringResource(R.string.setting_sw_alac),
                 description = stringResource(R.string.setting_sw_alac_desc),
                 checked = forceSwAlac,
-                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_ALAC, it) }
+                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_ALAC, it) },
+                off = Effect(stringResource(R.string.sw_decoder_off)),
+                on = Effect(stringResource(R.string.sw_decoder_on))
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_sw_aac),
                 description = stringResource(R.string.setting_sw_aac_desc),
                 checked = forceSwAac,
-                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_AAC, it) }
+                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_AAC, it) },
+                off = Effect(stringResource(R.string.sw_decoder_off)),
+                on = Effect(stringResource(R.string.sw_decoder_on))
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_sync_client_volume),
                 description = stringResource(R.string.setting_sync_client_volume_desc),
                 checked = syncClientVolume,
-                onCheckedChange = { viewModel.set(Prefs.SYNC_CLIENT_VOLUME, it) }
+                onCheckedChange = { viewModel.set(Prefs.SYNC_CLIENT_VOLUME, it) },
+                off = Effect(stringResource(R.string.sync_volume_off), volumes(together = false)),
+                on = Effect(stringResource(R.string.sync_volume_on), volumes(together = true))
             )
 
             SettingSwitch(
                 title = stringResource(R.string.setting_remote_keys_to_sender),
                 description = stringResource(R.string.setting_remote_keys_to_sender_desc),
                 checked = remoteKeysToSender,
-                onCheckedChange = { viewModel.set(Prefs.REMOTE_KEYS_TO_SENDER, it) }
+                onCheckedChange = { viewModel.set(Prefs.REMOTE_KEYS_TO_SENDER, it) },
+                off = Effect(stringResource(R.string.remote_keys_off), remoteKeys(reachSender = false)),
+                on = Effect(stringResource(R.string.remote_keys_on), remoteKeys(reachSender = true))
             )
         }
         group(R.string.section_developer) {
@@ -678,6 +724,8 @@ private fun SettingResolution(
             Column {
                 Text(stringResource(R.string.setting_resolution_desc))
                 Spacer(Modifier.height(8.dp))
+                MiniScreen(picture = pictureShape(value))
+                Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     @Composable
                     fun presetChip(key: String, label: String) = SettingChip(
@@ -859,6 +907,7 @@ private fun SettingChipField(
     value: String,
     presets: List<Pair<String, String>>,
     placeholder: String,
+    picture: Picture,
     keyboardType: KeyboardType = KeyboardType.Text,
     onValueChange: (String) -> Unit
 ) {
@@ -871,6 +920,8 @@ private fun SettingChipField(
         supportingContent = {
             Column {
                 Text(description)
+                Spacer(Modifier.height(8.dp))
+                MiniScreen(picture = picture)
                 Spacer(Modifier.height(8.dp))
                 ChipRow(if (editing) "" else value, presets, { editing = false; text = ""; onValueChange(it) }) {
                     SettingChip(
@@ -941,42 +992,6 @@ private fun SettingChips(
                 Text(description)
                 Spacer(Modifier.height(8.dp))
                 ChipRow(value, options, onValueChange)
-            }
-        }
-    )
-}
-
-@Composable
-private fun <T> SettingSegmented(
-    title: String,
-    summary: String,
-    value: T,
-    options: List<Pair<T, String>>,
-    onValueChange: (T) -> Unit
-) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = {
-            Column {
-                Spacer(Modifier.height(8.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { i, (key, label) ->
-                        val shape = SegmentedButtonDefaults.itemShape(i, options.size)
-                        SegmentedButton(
-                            selected = value == key,
-                            onClick = { onValueChange(key) },
-                            shape = shape,
-                            modifier = Modifier.dpadFocus(shape),
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.primary,
-                                activeContentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            label = { Text(label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(summary)
             }
         }
     )
@@ -1073,14 +1088,21 @@ private fun SettingSwitch(
     title: String,
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    off: Effect? = null,
+    on: Effect? = null
 ) {
     ListItem(
         modifier = Modifier
             .dpadFocus(RectangleShape)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         headlineContent = { Text(title) },
-        supportingContent = { Text(description) },
+        supportingContent = {
+            Column {
+                Text(description)
+                if (off != null && on != null) OffAndOn(checked, off, on)
+            }
+        },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) }
     )
 }
