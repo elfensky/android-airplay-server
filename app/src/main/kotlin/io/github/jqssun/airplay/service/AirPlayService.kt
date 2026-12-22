@@ -58,6 +58,7 @@ import io.github.jqssun.airplay.renderer.VideoRenderer
 import io.github.jqssun.airplay.viewmodel.DebugInfo
 import java.net.NetworkInterface
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -107,6 +108,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     val connectionCount = _connectionCount.asStateFlow()
 
     private var _sessionId = 0L
+    private val _sessionOpen = AtomicBoolean()
     @Volatile private var _shuttingDown = false
     private val _endedSession = MutableStateFlow(0L)
     val endedSession = _endedSession.asStateFlow()
@@ -588,6 +590,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _durationMs.value = 0
         _serverState.value = ServerState.STOPPED
         _connectionCount.value = 0
+        _sessionOpen.set(false)
         _clientVol = null
         _clientVolDriveEnd()
         _applyClientVol()
@@ -677,10 +680,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onVideoSessionPoll() {
+        _openSession()
         _lastVideoPollAt = SystemClock.elapsedRealtime()
     }
 
     override fun onVideoPlay(location: String, startPositionSeconds: Float) {
+        _openSession()
         _videoLocation.value = location
         _videoPlaySeq.value++
         _videoPollSuppressed = false
@@ -710,6 +715,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     override fun onVideoStop() = _endVideoPlayback("AirPlay Video stopped")
 
     override fun onAudioFormat(ct: Int, spf: Int, usingScreen: Boolean) {
+        _openSession()
         clearPin()
         audioRenderer.start()
         audioRenderer.setFormat(ct, spf)
@@ -862,12 +868,19 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onConnectionInit() {
-        val firstConnection = _connectionCount.value == 0
-        if (firstConnection) _sessionId++
         _connectionCount.value++
         log("Sender connected (${_connectionCount.value})")
-        if (firstConnection) _mainHandler.post { _takeAudioFocus() }
-        if (firstConnection && shouldLaunchOnConnect()) launchMainActivity(_sessionId)
+    }
+
+    /**
+     * The first sound, picture, video or PIN of a sender. A connection alone is not enough: other devices
+     * connect for some milliseconds only to see if the receiver answers, and that must not open the app.
+     */
+    private fun _openSession() {
+        if (_connectionCount.value == 0 || !_sessionOpen.compareAndSet(false, true)) return
+        val session = ++_sessionId
+        _mainHandler.post { _takeAudioFocus() }
+        if (shouldLaunchOnConnect()) launchMainActivity(session)
     }
 
     override fun onConnectionDestroy() {
@@ -897,7 +910,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             mediaSession?.isActive = false
             _refreshDacpPlayer()
             _updateMediaNotification()
-            if (!_shuttingDown) _endedSession.value = _sessionId
+            if (_sessionOpen.getAndSet(false) && !_shuttingDown) _endedSession.value = _sessionId
             _mainHandler.post { _releaseAudioFocus() }
         }
         log("Sender disconnected (${_connectionCount.value})")
@@ -908,6 +921,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onDisplayPin(pin: String) {
+        _openSession()
         if (_lastPin == pin) return
         _lastPin = pin
         pinCallback?.invoke(pin)
@@ -1004,6 +1018,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onMirrorRunning(running: Boolean) {
+        if (running) _openSession()
         if (running) videoRenderer.startSession() else {
             videoRenderer.stopSession()
             _mirroringActive.value = false
