@@ -65,9 +65,51 @@ jobs:
           distribution: "zulu"
           java-version: "21"
           cache: "gradle"
+          # without app/build.gradle.kts: the version number in it changes in each code pull request
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            gradle/wrapper/gradle-wrapper.properties
+            settings.gradle.kts
+            build.gradle.kts
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+      # Only a push to the release branch saves caches. A pull request reads them.
+      # The commits of the submodules and the build files are in the key: CMake never builds a changed OpenSSL again by itself.
+      - name: Key of the native cache
+        id: native-key
+        run: |
+          cpp=HEAD:app/src/main/cpp
+          inputs=$(git rev-parse $cpp/CMakeLists.txt $cpp/cmake $cpp/third_party/openssl-cmake $cpp/third_party/ffmpeg)
+          echo "key=native-$(echo "$inputs" | sha256sum | cut -c1-16)-" >> "$GITHUB_OUTPUT"
+
+      - name: OpenSSL and FFmpeg from an earlier build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.cxx
+          key: ${{ steps.native-key.outputs.key }}${{ github.run_id }}
+          restore-keys: ${{ steps.native-key.outputs.key }}
+
+      - name: Results of unchanged Gradle tasks
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.run_id }}
+          restore-keys: gradle-build-
+
+      - name: Android jars for Robolectric
+        id: robolectric
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/**/robolectric.properties') }}
+
+      # The only step that writes the build cache, and it runs before the signing key exists.
+      - name: Unit tests, native code, R8 and lint
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$GITHUB_ENV"
+          export SOURCE_DATE_EPOCH
+          ./gradlew --build-cache testDebugUnitTest mergeReleaseNativeLibs minifyReleaseWithR8 lintVitalRelease --stacktrace
 
       - name: Signing key
         if: github.event_name == 'push'
@@ -80,8 +122,6 @@ jobs:
 
       - name: Build
         run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
-          export SOURCE_DATE_EPOCH
           ./gradlew assembleRelease bundleRelease --stacktrace
           rm -f upload.jks local.properties
 
@@ -98,6 +138,36 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/release/app-release.aab
+
+      # a source folder of OpenSSL exists only when this run compiled it
+      - name: Native cache is new
+        id: native
+        run: |
+          if compgen -G 'app/.cxx/*/*/*/third_party/openssl-cmake/openssl-prefix' > /dev/null; then
+            rm -rf app/.cxx/*/*/*/third_party/openssl-cmake/openssl-prefix
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save OpenSSL and FFmpeg
+        if: github.event_name == 'push' && steps.native.outputs.built
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.cxx
+          key: ${{ steps.native-key.outputs.key }}${{ github.run_id }}
+
+      - name: Save the results of Gradle tasks
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.run_id }}
+
+      - name: Save the Android jars for Robolectric
+        if: github.event_name == 'push' && steps.robolectric.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
 
   # tags the commit that was built and tested; a push that changes no shipped code keeps the existing tag
   tag:
