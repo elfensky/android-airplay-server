@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -903,7 +904,11 @@ private fun Donate() {
                 if (tv) {
                     Image(painterResource(R.drawable.qr_donate), contentDescription = stringResource(R.string.donate_qr))
                     Spacer(Modifier.height(8.dp))
-                    Text(url.removePrefix("https://"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.ic_kofi_cup), contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(url.removePrefix("https://"), style = MaterialTheme.typography.titleMedium)
+                    }
                 } else {
                     KofiButton(open)
                 }
