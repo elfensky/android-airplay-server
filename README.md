@@ -19,6 +19,17 @@ Upstream builds (package `io.github.jqssun.airplay`, not this fork):
 
 <video loop src='https://github.com/user-attachments/assets/79ed7c0c-0102-43cc-8816-4f00ce6a4199' alt="demo" width="200" style="display: block; margin: auto;"></video>
 
+## Music on a TV
+
+When a sender plays only sound, a TV shows a full-screen music view (this fork only, not in the upstream builds). Any remote key shows the controls, and Back returns to the normal screen. The setting "Album cover side" puts the cover left (default), right, or on alternating sides against OLED burn-in.
+
+| | |
+|---|---|
+| ![Album cover on the left, title, artist, album and progress on the right](docs/images/tv-music-cover.jpg) | ![The same view with rewind, previous, pause, next and fast forward buttons](docs/images/tv-music-controls.jpg) |
+| ![A long title in smaller text beside a light cover](docs/images/tv-music-long-title.jpg) | ![A track without a cover, with large text](docs/images/tv-music-no-cover.jpg) |
+
+Screenshots of version 0.0.36-elfensky.12 on a Mi Box S. The songs and covers are made up for these pictures.
+
 ## Compatibility
 
 - Android 7.0+, including Android TV
@@ -29,7 +40,7 @@ Upstream builds (package `io.github.jqssun.airplay`, not this fork):
 - Screen mirroring with H.264 and H.265 (HEVC) video decoding
 - Audio streaming with AAC-ELD, AAC-LC and ALAC audio decoding
 - Video playback with support for HLS, downloads, and remote controls
-- Music playback with track information, cover art, and remote controls
+- Music playback with track information, cover art, and remote controls, full screen on a TV
 - Support for Android TV with directional pad navigation and seeking controls
 - Support for Picture-in-Picture, automatic resolution and mode switching
 - Optional PIN authentication
