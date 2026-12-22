@@ -8,7 +8,12 @@ This file holds the order of the work and the reason for that order. [FORK.md](.
 
 ## Decided on 2026-12-22
 
-- **Each version gets a build, not each version gets a release.** `release/elfensky` is the integration branch (`main` mirrors upstream). Each code change enters through a pull request that raises the version. CI then tags the version and keeps its APK as a build artifact: an in-between development version. A public release is a separate, manual start of the workflow.
+- **Each version gets a build, not each version gets a release.** `release/elfensky` is the integration branch (`main` mirrors upstream). Each code change enters through a pull request that raises the version. CI then tags the version and keeps its APK as a build artifact: an in-between development version. A public release is a separate, manual start of the workflow on the version tag. It publishes the APK that CI built for that tag, so the tested file is the released file:
+
+  ```bash
+  gh workflow run apk.yml --ref v0.0.36-elfensky.<N>
+  ```
+
 - **The next public release** contains phases 2 and 3.
 
 ## Phase 1: a test loop without public releases
@@ -18,8 +23,8 @@ It comes first because each test of phase 2 needs a build. On 2026-12-17, four p
 - [ ] Local build: install the Android SDK 37, NDK 27.0.12077973 and CMake. The local SDK has only Android 15 and no NDK.
 - [ ] Debug build with its own package ID (`ren.lav.airplay.dev`), so that a test never replaces the installed release. Stop the release app during a test: both use port 7000.
 - [ ] Run the JVM unit tests. `AirPlayVideoPlayerTest` has never run in the fork: CI only assembles.
-- [ ] CI, first of all: a push builds, tests, tags and uploads the APK as an artifact. Only a manual start publishes the release. Until this lands, each push without `[skip ci]` publishes, and a push without a new version replaces the APK of the existing release.
-- [ ] CI on pull requests: build, native tests, unit tests, and a check that a code change raises the version.
+- [x] CI, first of all: a push builds, tests, tags and uploads the APK as an artifact. Only a manual start publishes the release.
+- [x] CI on pull requests: build, native tests, unit tests, and a check that a code change raises the version (`scripts/check-version-raise.sh`).
 - [ ] Unit test for the .5 and .7 seek changes: speed while buffering, target position before the seek runs. They have no test.
 
 ## Phase 2: a YouTube drag continues to play
