@@ -48,7 +48,6 @@ import io.github.jqssun.airplay.audio.TrackInfo
 import io.github.jqssun.airplay.service.AirPlayService.ServerState
 import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
 import io.github.jqssun.airplay.ui.theme.PictureTheme
-import io.github.jqssun.airplay.ui.theme.accentField
 import io.github.jqssun.airplay.viewmodel.LocalNetworkAccess
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
@@ -235,25 +234,30 @@ private fun ResolutionLabel(viewModel: MainViewModel, modifier: Modifier) {
 private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Composable (Color) -> Unit) {
     val track by viewModel.trackInfo.collectAsState()
     val art = track.coverArt
-    // the cover gives the colour, so this screen is dark in the light theme too
+    // the cover gives the colour, so this screen can be dark in the light theme and light in a dark one
     val window = (LocalContext.current as? Activity)?.window
     val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
     fun darkIcons(on: Boolean) = window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = on }
-    // an effect with a coroutine runs after the one of the activity, which sets the icons from the theme
-    LaunchedEffect(window, lightTheme) { darkIcons(false) }
     DisposableEffect(window, lightTheme) { onDispose { darkIcons(lightTheme) } }
     val accent by viewModel.pref(Prefs.ACCENT).collectAsState()
-    PictureTheme {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(remember(art, accent) { art.fieldColor(accentField(accent)) })) {
-                // too short for the cover above the controls: split screen, or large text on a small phone
-                val short = maxHeight < 340.dp + 240.dp * LocalDensity.current.fontScale
-                if (maxWidth > maxHeight || short) {
-                    val coverWidth = minOf(maxHeight, maxWidth - CONTROLS_WIDTH)
-                    val showCover = art != null && coverWidth >= 120.dp
+    val blend by viewModel.pref(Prefs.BLEND_COVER).collectAsState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // too short for the cover above the controls: split screen, or large text on a small phone
+        val short = maxHeight < 340.dp + 240.dp * LocalDensity.current.fontScale
+        val beside = maxWidth > maxHeight || short
+        val coverWidth = minOf(maxHeight, maxWidth - CONTROLS_WIDTH)
+        val edge = if (beside) innerEdge(coverFirst = true) else CoverEdge.BOTTOM
+        val field = rememberCoverField(art, edge, blend, accent, if (beside) coverWidth.coerceAtLeast(MIN_COVER) / maxHeight else 1f)
+        val dark = field.content == Color.White
+        // an effect with a coroutine runs after the one of the activity, which sets the icons from the theme
+        LaunchedEffect(window, lightTheme, dark) { darkIcons(!dark) }
+        PictureTheme(dark) { CompositionLocalProvider(LocalContentColor provides field.content) {
+            Box(Modifier.fillMaxSize().background(field.color)) {
+                if (beside) {
+                    val showCover = art != null && coverWidth >= MIN_COVER
                     val insets = WindowInsetsSides.End + WindowInsetsSides.Vertical
                     Row(Modifier.fillMaxSize()) {
-                        if (showCover) CoverImage(track, Modifier.fillMaxHeight().width(coverWidth))
+                        if (showCover) CoverImage(track, Modifier.fillMaxHeight().width(coverWidth).blendInto(field, edge))
                         Column(
                             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                                 .heightIn(min = this@BoxWithConstraints.maxHeight)
@@ -263,26 +267,27 @@ private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Compos
                         ) {
                             // the labels of the buttons line up with the title
                             Box(Modifier.offset(x = (-20).dp)) { pills(Color.Transparent) }
-                            Column { TrackAndControls(viewModel, player, track, titleSize = 32) }
+                            Column { TrackAndControls(viewModel, player, track, field, titleSize = 32) }
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         // on a short screen the cover gets smaller, the controls keep their size
-                        Box(Modifier.fillMaxWidth().weight(1f)) {
-                            if (art != null) CoverImage(track, Modifier.align(Alignment.TopCenter).aspectRatio(1f))
+                        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                            val open = if (maxHeight < maxWidth) CoverEdge.entries.toTypedArray() else arrayOf(edge)
+                            if (art != null) CoverImage(track, Modifier.align(Alignment.TopCenter).aspectRatio(1f).blendInto(field, *open))
                             Box(Modifier.safeDrawingPadding().padding(16.dp)) {
-                                pills(if (art == null) Color.Transparent else Color.Black.copy(alpha = 0.55f))
+                                pills(if (art == null) Color.Transparent else (if (dark) Color.Black else Color.White).copy(alpha = 0.55f))
                             }
                         }
                         Column(
                             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                                 .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
-                        ) { TrackAndControls(viewModel, player, track, titleSize = 36) }
+                        ) { TrackAndControls(viewModel, player, track, field, titleSize = 36) }
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -298,7 +303,7 @@ private fun CoverImage(track: TrackInfo, modifier: Modifier) {
 }
 
 @Composable
-private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: TrackInfo, titleSize: Int) {
+private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: TrackInfo, field: CoverField, titleSize: Int) {
     Text(
         track.title.ifEmpty { stringResource(R.string.unknown_track) },
         fontSize = titleSize.sp, lineHeight = (titleSize * 1.12f).sp, fontWeight = FontWeight.Bold,
@@ -309,7 +314,7 @@ private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: T
     }
     if (track.album.isNotEmpty()) {
         Text(
-            track.album, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp, lineHeight = 20.sp,
+            track.album, color = field.softContent, fontSize = 15.sp, lineHeight = 20.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }
@@ -350,6 +355,7 @@ private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: T
     VolumeSlider(
         icon = painterResource(R.drawable.ic_download),
         label = stringResource(R.string.volume_server),
+        labelColor = field.softContent,
         value = serverVolume.percentage / 100f,
         onValueChange = { serverVolume.update((it * 100).roundToInt()) },
         onStep = { serverVolume.adjust(it > 0) }
@@ -362,6 +368,7 @@ private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: T
     VolumeSlider(
         icon = painterResource(R.drawable.ic_upload),
         label = stringResource(R.string.volume_client),
+        labelColor = field.softContent,
         value = clientShown,
         enabled = clientAdjustable,
         onValueChange = { clientDrag = it; viewModel.setClientVolume(it) },
@@ -374,13 +381,14 @@ private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: T
 private fun VolumeSlider(
     icon: Painter,
     label: String,
+    labelColor: Color,
     value: Float,
     onValueChange: (Float) -> Unit,
     onStep: (Int) -> Unit,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null
 ) {
-    Text(label, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 36.dp).clearAndSetSemantics {})
+    Text(label, color = labelColor, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 36.dp).clearAndSetSemantics {})
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null)
         Slider(
@@ -388,6 +396,8 @@ private fun VolumeSlider(
             onValueChange = onValueChange,
             enabled = enabled,
             onValueChangeFinished = onValueChangeFinished,
+            // a fixed grey can vanish on the colour of a cover
+            colors = SliderDefaults.colors(inactiveTrackColor = LocalContentColor.current.copy(alpha = 0.26f)),
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 12.dp)
@@ -403,6 +413,8 @@ private fun VolumeSlider(
         )
     }
 }
+
+private val MIN_COVER = 120.dp
 
 // the five buttons and the space around them
 private val CONTROLS_WIDTH = 380.dp

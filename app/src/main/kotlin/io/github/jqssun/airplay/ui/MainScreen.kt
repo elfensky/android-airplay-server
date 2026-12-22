@@ -517,7 +517,8 @@ fun MainScreen(
             onScanEnd = viewModel::audioScanEnd,
             onExit = { musicFullscreen = false },
             coverSide = viewModel.pref(Prefs.COVER_SIDE).collectAsState().value,
-            accent = viewModel.pref(Prefs.ACCENT).collectAsState().value
+            accent = viewModel.pref(Prefs.ACCENT).collectAsState().value,
+            blend = viewModel.pref(Prefs.BLEND_COVER).collectAsState().value
         )
     } else if (fullscreen) {
         BackHandler { fullscreen = false }

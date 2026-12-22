@@ -123,6 +123,8 @@ object Prefs {
     // where the TV music screen puts the cover; SWAP protects OLED screens against burn-in
     const val LEFT = "left"; const val RIGHT = "right"; const val SWAP = "swap"
     val COVER_SIDE = str("cover_side", LEFT) { it in setOf(LEFT, RIGHT, SWAP) }
+    // the music screens continue the edge colour of the cover; off: always a darker area with a clear edge
+    val BLEND_COVER = bool("blend_cover", true)
     val KEEP_SCREEN_ON = bool("keep_screen_on", true)
     val ADVERTISE_VIDEO = bool("advertise_video", true, restart = true)
     val ADVERTISE_MIRRORING = bool("advertise_mirroring", true, restart = true)

@@ -1,6 +1,6 @@
 # TV music screen: design
 
-State: built in 0.0.36-elfensky.11, corrected in .12. Tested on a Mi Box S (Android 9) with a 1080p TV on 2026-12-22.
+State: built in 0.0.36-elfensky.11, corrected in .12. The blended background came in .18 and is not tested on a TV yet. Tested on a Mi Box S (Android 9) with a 1080p TV on 2026-12-22.
 
 ## Goal
 
@@ -27,7 +27,9 @@ Two cases need care:
 ## Layout (1920x1080)
 
 - The cover fills the full height, square, against the left or the right edge. The other side is one colour from the cover.
-- The colour comes from a 56 px copy of the cover. It is made darker until white text has a contrast of at least 4.5:1.
+- The colour comes from a 56 px copy of the cover. If at least 60 % of the edge beside the text has one colour, the area takes exactly that colour, and the last fifth of the cover fades into it. The text is white or black, whichever has more contrast (at least 4.5:1).
+- Without such an edge, the area takes the most characteristic colour of the whole cover, darker until white text has a contrast of at least 4.5:1. The edge of the cover then stays visible.
+- The setting "Music background" is blended (default) or separate. Separate always uses the darker area. It also applies to the phone screen, where the lower edge counts.
 - Title, artist, album and a thin progress line stay inside the safe area (48 dp and 27 dp).
 - A long title gets smaller text and up to 6 lines. No text moves.
 - Without a cover, the text uses three quarters of the width in a large size.

@@ -1,6 +1,7 @@
 package io.github.jqssun.airplay.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import io.github.jqssun.airplay.Prefs
@@ -58,6 +59,32 @@ class TvMusicRulesTest {
         val pixels = IntArray(300) { if (it % 3 == 0) Color(0xFFE2562F).toArgb() else Color(0xFF9A9A9A).toArgb() }
         val c = coverColor(pixels)
         assertTrue("$c", c.red > 2 * c.blue)
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val (low, high) = listOf(a.luminance(), b.luminance()).sorted()
+        return (high + 0.05f) / (low + 0.05f)
+    }
+
+    @Test
+    fun `an edge has a colour only if most of it is that colour`() {
+        // noise around 128 falls into two buckets of the count
+        val noisy = IntArray(100) { val v = 125 + it % 7; Color(v, v, v).toArgb() }
+        assertEquals(0.5f, edgeColor(noisy)!!.red, 0.02f)
+        val orange = Color(0xFFE2562F)
+        fun part(percent: Int) = IntArray(100) { if (it < percent) orange.toArgb() else Color(0, it * 2, 255 - it * 2).toArgb() }
+        assertEquals(orange, edgeColor(part(70)))
+        assertEquals(null, edgeColor(part(40)))
+    }
+
+    @Test
+    fun `text is readable on every edge colour`() {
+        val steps = 0..255 step 15
+        for (r in steps) for (g in steps) for (b in steps) {
+            val field = CoverField(Color(r, g, b), blends = true)
+            assertTrue("$field", contrast(field.content, field.color) >= 4.5f)
+            assertTrue("soft on $field", contrast(field.softContent.compositeOver(field.color), field.color) >= 4.5f)
+        }
     }
 
     @Test
