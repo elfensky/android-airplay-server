@@ -8,6 +8,8 @@ import android.view.Surface
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -94,6 +96,7 @@ class AirPlayVideoPlayer(
     private val _listener = object : Player.Listener {
         @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            if (_retryAsHls(error)) return
             // Only error codes, HTTP status and exception types: never log signed
             // media URLs, cookies, headers, response bodies or exception messages.
             val causes = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
@@ -174,6 +177,19 @@ class AirPlayVideoPlayer(
             val width = (videoSize.width * videoSize.pixelWidthHeightRatio).toInt()
             onVideoSize?.invoke(width, videoSize.height, width.toFloat() / videoSize.height)
         }
+    }
+
+    // ExoPlayer finds HLS by the .m3u8 extension only; some sites send a playlist URL without it.
+    // The retried item has a MIME type, so this cannot loop.
+    private fun _retryAsHls(error: PlaybackException): Boolean {
+        val p = player ?: return false
+        val item = p.currentMediaItem ?: return false
+        if (error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+            item.localConfiguration?.mimeType != null) return false
+        Log.i(TAG, "unknown container, retrying as HLS")
+        p.setMediaItem(item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(), p.currentPosition)
+        p.prepare()
+        return true
     }
 
     fun play(location: String, startPositionSeconds: Float) = mainHandler.post {

@@ -1,7 +1,9 @@
 package io.github.jqssun.airplay.renderer
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.FakeMediaSourceFactory
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.File
 import java.time.Duration
 
 // FakeMediaSourceFactory serves every MediaItem as one window of this length
@@ -96,5 +99,25 @@ class AirPlayVideoPlayerTest {
 
         val early = snapshots.first()
         assertEquals(Pair(5f, false), Pair(early.position, early.buffering))
+    }
+
+    @Test
+    fun `a playlist without the m3u8 extension is played as HLS after one retry`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val playlist = File(context.cacheDir, "playlist").apply {
+            writeText("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nmissing.ts\n#EXT-X-ENDLIST\n")
+        }
+        val errors = mutableListOf<String>()
+        // the default media source factory, so that ExoPlayer really guesses the container
+        val real = AirPlayVideoPlayer(context) { ctx -> TestExoPlayerBuilder(ctx).build().also { exo = it } }
+        real.onError = { errors += it }
+        real.play(Uri.fromFile(playlist).toString(), 0f)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // the timeline comes from the playlist, and the only error left is the missing segment
+        TestPlayerRunHelper.run(exo).untilPlayerError()
+        TestPlayerRunHelper.run(exo).untilPlayerError()
+        assertEquals(MimeTypes.APPLICATION_M3U8, exo.currentMediaItem?.localConfiguration?.mimeType)
+        assertEquals(listOf(true), errors.map { "FILE_NOT_FOUND" in it })
     }
 }
