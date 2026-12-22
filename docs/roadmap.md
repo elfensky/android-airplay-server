@@ -2,7 +2,7 @@
 
 This file holds the order of the work and the reason for that order. [FORK.md](../FORK.md) describes what the fork contains today.
 
-**State on 2026-12-22:** v0.0.36-elfensky.10 is the latest release. Upstream has merged nothing since v0.0.36 (2026-10-19).
+**State on 2026-12-22:** v0.0.36-elfensky.12 is the latest release. The APK that CI built was tested on the Mi Box S first, as an update of .10. Upstream has merged nothing since v0.0.36 (2026-10-19).
 
 **Checks before each release:** native tests, JVM unit tests, `assembleRelease`, one test on a real TV box, and a code review.
 
@@ -37,12 +37,12 @@ Closed on 2026-12-22. The iOS YouTube app stays paused after a drag on its progr
 
 Built in .10, each tested on the Mi Box S except where a line says otherwise.
 
-- [x] `POST /scrub?x` (no `=`) or `/rate?value=nan` stopped the app. Any device on the network could send it.
+- [x] `POST /scrub?x` (no `=`) or `/rate?value=nan` stopped the app. Any device on the network could send it. UxPlay rejects a request without `=` since 2026-12-17 (`0555e0e`), so the next UxPlay update can make most of patch 0014 unnecessary. `nan` still passes there.
 - [x] [#110](https://github.com/jqssun/android-airplay-server/issues/110) The app closed on Android 8 devices without picture-in-picture. Not tested on such a device: none is available.
 - [x] [#101](https://github.com/jqssun/android-airplay-server/issues/101) The receiver disappeared from the iPhone's list on Android 14. The setting is off by default, because it replaces Android's own discovery. The test covers discovery on Android 9, not the Android 14 fault.
 - [x] [#111](https://github.com/jqssun/android-airplay-server/issues/111) A video playlist URL without `.m3u8` did not play.
 - [x] [#84](https://github.com/jqssun/android-airplay-server/issues/84) After a pause from the TV, the app showed "playing" again for some seconds.
-- [x] The TV remote did nothing in about 1 of 16 sessions. The sender's ID loses its leading zero in the RTSP header, so the mDNS lookup used a wrong name. Found during the #84 test.
+- [x] The TV remote did nothing in about 1 of 16 sessions. The sender's ID loses its leading zero in the RTSP header, so the mDNS lookup used a wrong name. Found during the #84 test. Reported upstream as [#118](https://github.com/jqssun/android-airplay-server/issues/118).
 
 [#79](https://github.com/jqssun/android-airplay-server/issues/79) (playlist URL with a query string) is already in the fork through #86.
 
