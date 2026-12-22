@@ -31,7 +31,7 @@ Two cases need care:
 - Title, artist, album and a thin progress line stay inside the safe area (48 dp and 27 dp).
 - A long title gets smaller text and up to 6 lines. No text moves.
 - Without a cover, the text uses three quarters of the width in a large size.
-- An old cover goes away when the album changes and no new cover comes within 3 seconds. YouTube Music sends a new track without its album, then the cover, then the album up to 1 second later. So an album that arrives late does not count as a change.
+- An old cover goes away when the album changes and no new cover comes within 3 seconds. YouTube Music sends a new track without its album, then the cover, then the album about 1 second later. So an album that arrives late does not count as a change.
 
 ## Behaviour
 
