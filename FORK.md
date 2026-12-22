@@ -49,6 +49,9 @@ Features:
 - A video playlist whose address has no `.m3u8` plays ([#111](https://github.com/jqssun/android-airplay-server/issues/111), patch from the reporter of the issue).
 - After a pause from the TV, the app stays on "paused" ([#84](https://github.com/jqssun/android-airplay-server/issues/84)). The position also stops at the right time.
 - The TV remote controls the sender in every session. Before, it did nothing in about 1 of 16 sessions, when the sender's remote-control ID started with a zero.
+- New full-screen music view for TVs. It opens when a sender plays only sound: the album cover fills the height of the screen, with title, artist and album beside it. Any remote key shows the controls, and Back returns to the normal screen. The setting "Enter fullscreen automatically" controls it. Design: [docs/tv-music-screen.md](docs/tv-music-screen.md).
+- The cover of an earlier album no longer stays when the next track has no cover.
+- The log shows the size of each cover.
 - The UxPlay patches have unique numbers (0010 to 0014).
 
 ## Known limits

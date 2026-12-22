@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import android.content.Context
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -145,12 +146,27 @@ fun MainScreen(
         onDispose { viewModel.mirrorFullscreen = false }
     }
 
-    val activity = LocalContext.current as? Activity
+    val track by viewModel.trackInfo.collectAsState()
     val videoScreen = videoPlaybackActive || videoSessionPending
-    LaunchedEffect(fullscreen, videoScreen) {
+    val window = LocalConfiguration.current
+    val musicAvailable = showsTvMusic(
+        tv = isTv() && window.screenWidthDp > window.screenHeightDp * 1.4f,
+        audioOnly = audioOnly, connected = connections > 0, mirroring = mirroringActive, video = videoScreen,
+        hasTrack = track.title.isNotEmpty() || track.coverArt != null
+    )
+    var musicFullscreen by remember { mutableStateOf(false) }
+    LaunchedEffect(musicAvailable) {
+        musicFullscreen = musicAvailable && autoFullscreen
+        // Back from the music screen must not show a mirror that ended
+        if (musicAvailable) fullscreen = false
+    }
+    val musicScreen = musicAvailable && musicFullscreen && pin == null && !isInPip
+
+    val activity = LocalContext.current as? Activity
+    LaunchedEffect(fullscreen, videoScreen, musicScreen) {
         val window = activity?.window ?: return@LaunchedEffect
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (fullscreen || videoScreen) {
+        if (fullscreen || videoScreen || musicScreen) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
@@ -505,7 +521,7 @@ fun MainScreen(
 
     // restore system bars when exiting pip back to non-fullscreen
     LaunchedEffect(isInPip) {
-        if (!isInPip && !fullscreen) {
+        if (!isInPip && !fullscreen && !musicScreen) {
             val window = activity?.window ?: return@LaunchedEffect
             WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         }
@@ -516,7 +532,15 @@ fun MainScreen(
         if (pin != null) fullscreen = false
     }
 
-    if (fullscreen) {
+    if (musicScreen) {
+        TvMusicScreen(
+            track = track,
+            player = viewModel.dacpPlayer,
+            onScanBegin = viewModel::audioScanBegin,
+            onScanEnd = viewModel::audioScanEnd,
+            onExit = { musicFullscreen = false }
+        )
+    } else if (fullscreen) {
         BackHandler { fullscreen = false }
         FullscreenVideo(
             viewModel = viewModel,
@@ -558,6 +582,7 @@ fun MainScreen(
                 TabContent(
                     tab, viewModel, video,
                     onFullscreen = { fullscreen = true }, onPip = onPip, onLocalNetwork = onLocalNetwork,
+                    onMusicFullscreen = if (musicAvailable) ({ musicFullscreen = true }) else null,
                     showAudioMode = audioOnly
                 )
             }
@@ -593,12 +618,14 @@ private fun TabContent(
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
     onLocalNetwork: () -> Unit,
+    onMusicFullscreen: (() -> Unit)?,
     showAudioMode: Boolean
 ) {
     when (tab) {
         Tab.OVERVIEW -> OverviewContent(
             viewModel, video,
-            onFullscreen = onFullscreen, onPip = onPip, onLocalNetwork = onLocalNetwork, showAudioMode = showAudioMode
+            onFullscreen = onFullscreen, onPip = onPip, onLocalNetwork = onLocalNetwork,
+            onMusicFullscreen = onMusicFullscreen, showAudioMode = showAudioMode
         )
         Tab.LOGS -> LogsScreen(viewModel)
         Tab.SETTINGS -> SettingsScreen(viewModel)
@@ -612,6 +639,7 @@ private fun OverviewContent(
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
     onLocalNetwork: () -> Unit,
+    onMusicFullscreen: (() -> Unit)?,
     showAudioMode: Boolean = false
 ) {
     val state by viewModel.serverState.collectAsState()
@@ -646,6 +674,17 @@ private fun OverviewContent(
                 !mirroringActive && !videoPlaybackActive
             if (showAudioMode && state == ServerState.RUNNING && connections > 0) {
                 NowPlayingContent(viewModel)
+                if (onMusicFullscreen != null) {
+                    IconButton(
+                        onClick = onMusicFullscreen,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).dpadFocus()
+                    ) {
+                        Icon(
+                            Icons.Default.Fullscreen, contentDescription = stringResource(R.string.cd_fullscreen),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    }
+                }
             } else {
                 if (state == ServerState.RUNNING && (mirroringActive || idlePreview)) {
                     video()

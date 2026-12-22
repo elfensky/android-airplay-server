@@ -1,6 +1,6 @@
 # TV music screen: design
 
-State: direction A ("Sleeve") is chosen (2026-12-22). This design waits for approval. No code exists.
+State: built in 0.0.36-elfensky.11 (2026-12-22). Not yet tested on a TV box.
 
 ## Goal
 
@@ -31,12 +31,12 @@ Two cases need care:
 - Title, artist, album and a thin progress line stay inside the safe area (48 dp and 27 dp).
 - A long title gets smaller text and up to 6 lines. No text moves.
 - Without a cover, the text uses the full width in a large size.
-- An old cover goes away when the album changes and no new cover comes.
+- An old cover goes away when the album changes and no new cover comes within 3 seconds.
 
 ## Behaviour
 
 - The screen opens by itself when music starts, on a TV only. The setting "auto full screen" controls it, as for mirroring.
-- Any remote key shows the controls: rewind, previous, play or pause, next, fast forward, and the times. They go away after 5 seconds while music plays.
+- Any remote key, except the volume keys and Back, shows the controls: rewind, previous, play or pause, next, fast forward, and the times. They go away after 5 seconds while music plays, and stay during a pause.
 - Back hides the controls. A second Back opens the normal screen, which keeps the volume sliders. A button there opens the music screen again.
 - Cover and text swap sides with each track, and every 10 minutes in a long track. This protects OLED screens.
 - The log gets one line with the pixel size of each cover.
@@ -49,5 +49,5 @@ Two cases need care:
 
 ## Tests
 
-- Unit tests: which screen shows for each state, the text contrast for light and dark covers, and the side swap.
-- On the box: music, then mirroring, then video in one session; a track without a cover; a long title; Back; a TV that cuts the picture edge.
+- Unit tests: which screen shows for each state, the text contrast for light and dark covers, the side swap, the keys and Back. `TvMusicScreenTest` also writes pictures of the screen to `app/build/tv-music/`.
+- Open, on the box: music, then mirroring, then video in one session; a track without a cover; a long title; Back; a TV that cuts the picture edge.
