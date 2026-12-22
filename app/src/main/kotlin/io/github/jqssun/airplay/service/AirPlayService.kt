@@ -166,6 +166,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     @Volatile private var _progressBaseMs = 0L
     @Volatile private var _progressBaseTime = 0L
+    @Volatile private var _pausedAt = 0L
 
     fun currentPositionMs(): Long {
         if (_progressBaseTime == 0L || !_playing.value) return _positionMs.value
@@ -937,7 +938,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _durationMs.value = durMs
         _progressBaseMs = posMs
         _progressBaseTime = SystemClock.elapsedRealtime()
-        _playing.value = true
+        // the sender confirms a pause with one more report; a resume on the sender reports again later
+        if (SystemClock.elapsedRealtime() - _pausedAt > PAUSE_REPORT_MS) _playing.value = true
         _updatePlaybackState()
         _refreshDacpPlayer()
     }
@@ -1024,16 +1026,18 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun _setPlaying(playing: Boolean) {
+        if (!playing) {
+            // freeze position, before the flag stops the extrapolation
+            _positionMs.value = currentPositionMs()
+            _progressBaseTime = 0
+            _pausedAt = SystemClock.elapsedRealtime()
+        }
         _playing.value = playing
         _refreshDacpPlayer()
         if (playing) {
             // resume extrapolation from current position
             _progressBaseMs = _positionMs.value
             _progressBaseTime = SystemClock.elapsedRealtime()
-        } else {
-            // freeze position
-            _positionMs.value = currentPositionMs()
-            _progressBaseTime = 0
         }
         _updatePlaybackState()
     }
@@ -1297,6 +1301,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         const val VIDEO_SEEK_STEP_MS = 10_000L
         const val VIDEO_POLL_PENDING_TIMEOUT_MS = 3_000L
 
+        // measured on iPadOS: the report of a pause comes after 0.3 s, of a quick resume after 4 s
+        private const val PAUSE_REPORT_MS = 2_000L
         private const val AUDIO_CONFIG_DEBOUNCE_MS = 500L
         private const val SERVER_RESTART_DEBOUNCE_MS = 500L
 
