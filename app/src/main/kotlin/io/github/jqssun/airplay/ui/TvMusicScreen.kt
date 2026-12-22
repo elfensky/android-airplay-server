@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -342,7 +343,7 @@ internal fun RoundButton(
     description: String,
     onPress: () -> Unit,
     modifier: Modifier = Modifier,
-    onRelease: () -> Unit = {},
+    onRelease: (() -> Unit)? = null,
     size: Dp = 48.dp,
     filled: Boolean = false,
 ) {
@@ -353,7 +354,7 @@ internal fun RoundButton(
     fun hold(down: Boolean) {
         if (held == down) return
         held = down
-        if (down) press() else release()
+        if (down) press() else release?.invoke()
     }
     // the sender would scan without end if the button goes away while it is held
     DisposableEffect(Unit) { onDispose { hold(false) } }
@@ -369,13 +370,16 @@ internal fun RoundButton(
             }
             .focusable()
             .pointerInput(Unit) {
-                detectTapGestures(onPress = {
+                // a scroll that starts on a button must not skip the track
+                if (onRelease == null) detectTapGestures { press() }
+                else detectTapGestures(onPress = {
                     hold(true)
                     try { awaitRelease() } finally { hold(false) }
                 })
             }
             .clip(CircleShape)
-            .background(if (focused || filled) Color.White else Color.Transparent),
+            .background(if (focused || filled) Color.White else Color.Transparent)
+            .border(3.dp, if (focused && filled) Color.Gray else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, Modifier.size(size * 0.56f), tint = if (focused || filled) Color.Black else Color.White)

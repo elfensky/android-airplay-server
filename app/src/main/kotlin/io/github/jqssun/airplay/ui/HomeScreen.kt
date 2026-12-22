@@ -1,7 +1,9 @@
 package io.github.jqssun.airplay.ui
 
+import android.app.Activity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,9 +25,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.media3.common.Player
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
@@ -70,6 +75,7 @@ internal fun Pill(
             .onFocusChanged { focused = it.isFocused }
             .clip(CircleShape)
             .background(if (strong) colors.primary else if (selected) colors.secondaryContainer else container)
+            .border(3.dp, if (focused && filled) colors.outline else Color.Transparent, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart
@@ -94,7 +100,7 @@ internal fun ScreenTitle(text: String, onBack: () -> Unit, modifier: Modifier = 
             }
         }
         Text(
-            text, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
+            text, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() }
         )
         actions()
@@ -159,7 +165,8 @@ internal fun HomeScreen(
             val hasVideo = running && (mirroring || idlePreview)
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(edge())) {
                 val wide = maxWidth > 600.dp
-                Column(Modifier.fillMaxSize()) {
+                // large text on a short screen scrolls
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = this.maxHeight)) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = if (wide) Alignment.TopEnd else Alignment.TopStart) {
                         pills(Color.Transparent)
                     }
@@ -229,16 +236,28 @@ private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Compos
     val track by viewModel.trackInfo.collectAsState()
     val art = track.coverArt
     // the cover gives the colour, so this screen is dark in the light theme too
+    val window = (LocalContext.current as? Activity)?.window
+    DisposableEffect(window) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val before = bars?.isAppearanceLightStatusBars == true
+        bars?.isAppearanceLightStatusBars = false
+        onDispose { bars?.isAppearanceLightStatusBars = before }
+    }
     AirPlayTheme(darkTheme = true) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             BoxWithConstraints(Modifier.fillMaxSize().background(remember(art) { art.fieldColor() })) {
-                if (maxWidth > maxHeight) {
+                // too short for the cover above the controls: split screen, or large text on a small phone
+                val short = maxHeight < 300.dp + 240.dp * LocalDensity.current.fontScale
+                if (maxWidth > maxHeight || short) {
+                    val coverWidth = minOf(maxHeight, maxWidth - CONTROLS_WIDTH)
+                    val showCover = art != null && coverWidth >= 120.dp
+                    val insets = WindowInsetsSides.End + WindowInsetsSides.Vertical
                     Row(Modifier.fillMaxSize()) {
-                        if (art != null) CoverImage(track, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        if (showCover) CoverImage(track, Modifier.fillMaxHeight().width(coverWidth))
                         Column(
                             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                                 .heightIn(min = this@BoxWithConstraints.maxHeight)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(if (showCover) insets else insets + WindowInsetsSides.Start))
                                 .padding(horizontal = 36.dp, vertical = if (isTv()) 36.dp else 16.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -361,6 +380,7 @@ private fun VolumeSlider(
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null
 ) {
+    Text(label, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 36.dp).clearAndSetSemantics {})
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null)
         Slider(
@@ -383,6 +403,9 @@ private fun VolumeSlider(
         )
     }
 }
+
+// the five buttons and the space around them
+private val CONTROLS_WIDTH = 370.dp
 
 // sender has 16 volume steps above mute
 private const val CLIENT_VOLUME_STEP = 1f / 16

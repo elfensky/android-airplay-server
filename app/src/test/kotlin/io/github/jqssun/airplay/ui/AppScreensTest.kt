@@ -10,15 +10,25 @@ import android.media.AudioManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.jqssun.airplay.Prefs
@@ -31,8 +41,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -44,6 +55,10 @@ private const val TV = "w960dp-h540dp-land-television-xhdpi"
 private const val PHONE = "w411dp-h891dp-port-xhdpi"
 private const val SMALL_PHONE = "w360dp-h640dp-port-xhdpi"
 private const val PHONE_LANDSCAPE = "w891dp-h411dp-land-xhdpi"
+private const val SMALL_LANDSCAPE = "w640dp-h360dp-land-xhdpi"
+private const val TABLET = "w1024dp-h768dp-land-xhdpi"
+private const val FOLDABLE = "w841dp-h700dp-land-xhdpi"
+private const val SPLIT_SCREEN = "w411dp-h430dp-port-xhdpi"
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,10 +69,10 @@ class AppScreensTest {
 
     // the activity of the rule is not in the app's manifest
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
-        override fun before() {
+    val rules: RuleChain = RuleChain.outerRule(object : TestWatcher() {
+        override fun starting(description: Description) {
             // as with a remote: in touch mode, buttons never have the focus
-            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            InstrumentationRegistry.getInstrumentation().setInTouchMode("touch" in description.methodName)
             val app = ApplicationProvider.getApplicationContext<Application>()
             shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         }
@@ -200,20 +215,64 @@ class AppScreensTest {
         picture("phone-music")
     }
 
-    @Test
-    @Config(qualifiers = SMALL_PHONE)
-    fun `a small phone keeps all music controls on the screen`() {
+    // every control has its full size and is on the screen, or a scroll brings it there
+    private fun musicControlsFit(name: String, scrolls: Boolean = true) {
         startMusic()
-        rule.onNodeWithContentDescription("Sender volume").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Play/Pause").assertIsDisplayed()
-        picture("small-phone-music")
+        picture(name)
+        fun usable(node: SemanticsNodeInteraction, width: Dp) {
+            // not performScrollTo: it waits without end while the clock stands still
+            if (scrolls && !node.isDisplayed()) { rule.onRoot().performTouchInput { swipeUp() }; rule.mainClock.advanceTimeBy(2_000) }
+            node.assertIsDisplayed().assertWidthIsAtLeast(width).assertHeightIsAtLeast(40.dp)
+        }
+        listOf("Stop", "Settings", "Logs").forEach { usable(rule.onNodeWithText(it), 60.dp) }
+        listOf("Rewind", "Previous track", "Play/Pause", "Next track", "Fast forward").forEach { usable(rule.onNodeWithContentDescription(it), 48.dp) }
+        listOf("Receiver volume", "Sender volume").forEach { usable(rule.onNodeWithContentDescription(it), 120.dp) }
     }
 
     @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun `music controls fit on a small phone`() = musicControlsFit("small-phone-music", scrolls = false)
+
+    @Test
     @Config(qualifiers = PHONE_LANDSCAPE)
-    fun `phone in landscape`() {
-        startMusic()
-        rule.onNodeWithContentDescription("Play/Pause").assertIsDisplayed()
-        picture("landscape-music")
+    fun `music controls fit on a phone in landscape`() = musicControlsFit("landscape-music")
+
+    @Test
+    @Config(qualifiers = SMALL_LANDSCAPE)
+    fun `music controls fit on a small phone in landscape`() = musicControlsFit("small-landscape-music")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `music controls fit on a tablet`() = musicControlsFit("tablet-music")
+
+    @Test
+    @Config(qualifiers = FOLDABLE)
+    fun `music controls fit on a foldable`() = musicControlsFit("foldable-music")
+
+    @Test
+    @Config(qualifiers = SPLIT_SCREEN)
+    fun `music controls fit in split screen`() = musicControlsFit("split-music")
+
+    @Test
+    fun `Back leaves the settings of a TV with a touch screen`() {
+        remote()
+        start()
+        rule.onNodeWithText("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("General").assertIsNotFocused()
+        back()
+        rule.onNodeWithText("Ready for AirPlay").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the remote keeps the focus when mirroring ends`() {
+        remote()
+        state("mirroringActive", true)
+        start()
+        rule.onNodeWithText("Fullscreen").requestFocus()
+        rule.waitForIdle()
+        state("mirroringActive", false)
+        rule.waitForIdle()
+        rule.onNodeWithText("Stop").assertIsFocused()
     }
 }

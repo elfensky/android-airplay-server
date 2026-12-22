@@ -52,6 +52,7 @@ import io.github.jqssun.airplay.ui.gestures.VolumeAndBrightnessGestureState
 import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
 import io.github.jqssun.airplay.ui.gestures.ZoomState
 import io.github.jqssun.airplay.viewmodel.DebugInfo
+import io.github.jqssun.airplay.ui.theme.AirPlayTheme
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -267,7 +268,8 @@ fun MainScreen(
             dpadSeekTick++
         }
 
-        Box(
+        // the controls stand on the picture, so they are light in the light theme too
+        AirPlayTheme(darkTheme = true) { Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
@@ -478,7 +480,7 @@ fun MainScreen(
                 onSkipSilenceChange = { viewModel.setVideoSkipSilence(it) },
                 onDismiss = { showSpeedSelector = false }
             )
-        }
+        } }
         return
     }
 
@@ -517,12 +519,14 @@ fun MainScreen(
         )
     } else if (fullscreen) {
         BackHandler { fullscreen = false }
-        FullscreenVideo(
-            viewModel = viewModel,
-            video = video,
-            onExitFullscreen = { fullscreen = false },
-            onPip = onPip
-        )
+        AirPlayTheme(darkTheme = true) {
+            FullscreenVideo(
+                viewModel = viewModel,
+                video = video,
+                onExitFullscreen = { fullscreen = false },
+                onPip = onPip
+            )
+        }
     } else {
         BackHandler(enabled = tab != Tab.OVERVIEW) { tab = Tab.OVERVIEW }
         Surface(Modifier.fillMaxSize()) {
@@ -536,7 +540,8 @@ fun MainScreen(
                 )
             } else {
                 Column {
-                    Box(Modifier.weight(1f)) {
+                    // the box below has the space for the navigation bar
+                    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                         if (tab == Tab.LOGS) LogsScreen(viewModel) { tab = Tab.OVERVIEW }
                         else SettingsScreen(viewModel) { tab = Tab.OVERVIEW }
                     }
