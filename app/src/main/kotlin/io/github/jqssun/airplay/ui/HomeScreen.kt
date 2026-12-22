@@ -47,7 +47,8 @@ import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
 import io.github.jqssun.airplay.service.AirPlayService.ServerState
 import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
-import io.github.jqssun.airplay.ui.theme.AirPlayTheme
+import io.github.jqssun.airplay.ui.theme.PictureTheme
+import io.github.jqssun.airplay.ui.theme.accentField
 import io.github.jqssun.airplay.viewmodel.LocalNetworkAccess
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
@@ -57,7 +58,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun edge(): Dp = if (isTv()) 48.dp else 24.dp
 
-/** White while it has the focus, as the buttons of the music screen. */
+/** In the accent colour while it has the focus. */
 @Composable
 internal fun Pill(
     label: String,
@@ -118,7 +119,6 @@ internal fun HomeScreen(
     onLocalNetwork: () -> Unit,
     onMusicFullscreen: (() -> Unit)?,
     onSettings: () -> Unit,
-    onLogs: () -> Unit,
     showAudioMode: Boolean,
 ) {
     val state by viewModel.serverState.collectAsState()
@@ -148,7 +148,6 @@ internal fun HomeScreen(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(label), action, Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }, filled = !tv && !music, container = container)
             Pill(stringResource(R.string.tab_settings), onSettings, container = container)
-            Pill(stringResource(R.string.tab_logs), onLogs, container = container)
             if (music && onMusicFullscreen != null) {
                 Pill(stringResource(R.string.cd_fullscreen), onMusicFullscreen, container = container)
             }
@@ -243,9 +242,10 @@ private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Compos
     // an effect with a coroutine runs after the one of the activity, which sets the icons from the theme
     LaunchedEffect(window, lightTheme) { darkIcons(false) }
     DisposableEffect(window, lightTheme) { onDispose { darkIcons(lightTheme) } }
-    AirPlayTheme(darkTheme = true) {
+    val accent by viewModel.pref(Prefs.ACCENT).collectAsState()
+    PictureTheme {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(remember(art) { art.fieldColor() })) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(remember(art, accent) { art.fieldColor(accentField(accent)) })) {
                 // too short for the cover above the controls: split screen, or large text on a small phone
                 val short = maxHeight < 340.dp + 240.dp * LocalDensity.current.fontScale
                 if (maxWidth > maxHeight || short) {
