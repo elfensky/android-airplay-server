@@ -54,7 +54,9 @@ Features:
 - A very large cover no longer stops the app. Before, any device on the network could stop it with one picture.
 - When mirroring stops and the sender stays connected, the black full-screen picture goes away.
 - The log shows the size of each cover.
-- New look for the start, settings, log and phone music screens, in the style of the TV music view: one colour, large text, and the receiver's name as the title, because people look for it on their iPhone. Buttons at the top replace the bar at the bottom. A wide screen shows the settings in groups. Android's own colours no longer change the look. The theme setting (#66) stays.
+- New look for the start, settings, log and phone music screens, in the style of the TV music view: large text, and the receiver's name as the title, because people look for it on their iPhone. Buttons at the top replace the bar at the bottom. A wide screen shows the settings in groups. Android's own colours no longer change the look. The theme setting (#66) stays.
+- Themes: white, night, and black for OLED screens, or the setting of the device. An accent colour for buttons and switches: eight colours or any colour code. The app changes its lightness where text needs it. The controls on a video or a cover stay white. A track without a cover shows on the accent colour.
+- The logs are in the settings, in the group "Developer", and no longer on the start screen.
 - The app opens, and other players pause, when a sender starts sound, picture, video or a PIN. Before, each short connection to the port did this, also from the Apple devices that check a receiver when it starts (#69).
 - The settings have a "Donate" group for [Ko-fi](https://ko-fi.com/elfensky): a button on a phone or tablet, a QR code on a TV. A donation unlocks nothing: all features stay free.
 - The UxPlay patches have unique numbers (0010 to 0014).

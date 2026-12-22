@@ -9,21 +9,25 @@ import android.graphics.Color
 import android.media.AudioManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -90,9 +94,9 @@ class AppScreensTest {
         (field.get(viewModel) as MutableStateFlow<T>).value = value
     }
 
-    private fun start(dark: Boolean = true) {
+    private fun start(dark: Boolean = true, black: Boolean = false) {
         state("serverState", ServerState.RUNNING)
-        rule.setContent { AirPlayTheme(dark) { MainScreen(viewModel, onSurfaceAvailable = {}, onSurfaceDestroyed = {}) } }
+        rule.setContent { AirPlayTheme(dark, black, viewModel.pref(Prefs.ACCENT).collectAsState().value) { MainScreen(viewModel, onSurfaceAvailable = {}, onSurfaceDestroyed = {}) } }
         rule.waitForIdle()
     }
 
@@ -108,7 +112,7 @@ class AppScreensTest {
             { DacpPlayer.Snapshot(track, null, durationMs = 185_000, playing = true, active = true) }, { 89_000 }, {}
         )
         rule.mainClock.autoAdvance = false
-        rule.setContent { AirPlayTheme(true) { HomeScreen(viewModel, player, {}, {}, {}, {}, if (tv) ({}) else null, {}, {}, showAudioMode = true) } }
+        rule.setContent { AirPlayTheme(true) { HomeScreen(viewModel, player, {}, {}, {}, {}, if (tv) ({}) else null, {}, showAudioMode = true) } }
         rule.mainClock.advanceTimeBy(2_000)
     }
 
@@ -218,9 +222,62 @@ class AppScreensTest {
         picture("phone-settings")
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Living room").assertIsDisplayed()
-        rule.onNodeWithText("Logs").performClick()
-        rule.waitForIdle()
+        rule.onNodeWithText("Logs").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `the logs open from the settings and lead back to the same place`() {
+        start()
+        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("Logs").performScrollTo().performClick()
+        rule.onNodeWithText("Export").assertIsDisplayed()
         picture("phone-logs")
+        back()
+        rule.onNodeWithText("Logs").assertIsDisplayed()
+        back()
+        rule.onNodeWithText("Living room").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the remote opens the logs and comes back to the same group`() {
+        remote()
+        start()
+        keys("rodddd")
+        rule.onNodeWithText("Developer").assertIsFocused()
+        // right lands on the nearest row, the logs are the first one
+        keys("ruo")
+        rule.onNodeWithText("Export").assertIsFocused()
+        picture("tv-logs")
+        back()
+        rule.onNodeWithText("Developer").assertIsFocused()
+    }
+
+    @Test
+    fun `the remote picks an accent`() {
+        remote()
+        start(black = true)
+        keys("rodd")
+        rule.onNodeWithContentDescription("Red").performScrollTo().requestFocus()
+        keys("o")
+        assertEquals("#E53935", viewModel.pref(Prefs.ACCENT).value)
+        rule.onNodeWithContentDescription("Red").assertIsSelected()
+        picture("tv-accent-black")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a colour code sets the accent once it is complete`() {
+        start(dark = false)
+        rule.onNodeWithText("Settings").performClick()
+        rule.onAllNodesWithText("Custom")[2].performScrollTo().performClick()
+        val field = rule.onNodeWithText("Color code (RRGGBB)").performScrollTo()
+        field.performTextReplacement("12ab")
+        assertEquals(Prefs.ACCENT.def, viewModel.pref(Prefs.ACCENT).value)
+        field.performTextReplacement("#a01fz8b")
+        rule.waitForIdle()
+        assertEquals("#A01F8B", viewModel.pref(Prefs.ACCENT).value)
+        picture("phone-accent-white")
     }
 
     @Test
@@ -250,7 +307,7 @@ class AppScreensTest {
             if (scrolls && !node.isDisplayed()) { rule.onRoot().performTouchInput { swipeUp() }; rule.mainClock.advanceTimeBy(2_000) }
             node.assertIsDisplayed().assertWidthIsAtLeast(width).assertHeightIsAtLeast(40.dp)
         }
-        listOf("Stop", "Settings", "Logs").forEach { usable(rule.onNodeWithText(it), 60.dp) }
+        listOf("Stop", "Settings").forEach { usable(rule.onNodeWithText(it), 60.dp) }
         listOf("Rewind", "Previous track", "Play/Pause", "Next track", "Fast forward").forEach { usable(rule.onNodeWithContentDescription(it), 48.dp) }
         listOf("Receiver volume", "Sender volume").forEach { usable(rule.onNodeWithContentDescription(it), 120.dp) }
     }

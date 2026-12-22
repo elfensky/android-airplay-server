@@ -13,31 +13,40 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -50,7 +59,7 @@ import androidx.compose.ui.res.stringResource
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> Unit) {
     val serverName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
     val h265 by viewModel.pref(Prefs.H265).collectAsState()
     val enforceSdr by viewModel.pref(Prefs.ENFORCE_SDR).collectAsState()
@@ -69,6 +78,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val maxFps by viewModel.pref(Prefs.MAX_FPS).collectAsState()
     val overscanned by viewModel.pref(Prefs.OVERSCANNED).collectAsState()
     val theme by viewModel.pref(Prefs.THEME).collectAsState()
+    val accent by viewModel.pref(Prefs.ACCENT).collectAsState()
     val requirePin by viewModel.pref(Prefs.REQUIRE_PIN).collectAsState()
     val allowNewConn by viewModel.pref(Prefs.ALLOW_NEW_CONN).collectAsState()
     val usbOnly by viewModel.pref(Prefs.USB_ONLY).collectAsState()
@@ -273,9 +283,12 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     Prefs.AUTO to stringResource(R.string.chip_system),
                     Prefs.LIGHT to stringResource(R.string.chip_light),
                     Prefs.DARK to stringResource(R.string.chip_dark),
+                    Prefs.BLACK to stringResource(R.string.chip_black),
                 ),
                 onValueChange = { viewModel.set(Prefs.THEME, it) }
             )
+
+            SettingAccent(value = accent, onValueChange = { viewModel.set(Prefs.ACCENT, it) })
         }
         group(R.string.section_decode) {
             SettingChips(
@@ -315,6 +328,13 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             )
         }
         group(R.string.section_developer) {
+            ListItem(
+                modifier = Modifier.dpadFocus(RectangleShape).clickable(role = Role.Button, onClick = onLogs),
+                headlineContent = { Text(stringResource(R.string.tab_logs)) },
+                supportingContent = { Text(stringResource(R.string.setting_logs_desc)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+            )
+
             SettingSwitch(
                 title = stringResource(R.string.setting_developer_options),
                 description = stringResource(R.string.setting_developer_options_desc),
@@ -715,6 +735,80 @@ private fun SettingResolution(
             }
         }
     )
+}
+
+private val ACCENTS = listOf(
+    Prefs.ACCENT.def to R.string.color_teal,
+    "#2979FF" to R.string.color_blue,
+    "#7C4DFF" to R.string.color_violet,
+    "#E91E63" to R.string.color_pink,
+    "#E53935" to R.string.color_red,
+    "#FB8C00" to R.string.color_orange,
+    "#43A047" to R.string.color_green,
+    "#8A8A8A" to R.string.color_grey,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingAccent(value: String, onValueChange: (String) -> Unit) {
+    val isPreset = ACCENTS.any { it.first == value }
+    var editing by remember { mutableStateOf(false) }
+    var text by remember(value) { mutableStateOf(value.drop(1)) }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.setting_accent)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.setting_accent_desc))
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    ACCENTS.forEach { (hex, name) ->
+                        Swatch(Color(hex.toColorInt()), stringResource(name), selected = value == hex && !editing) {
+                            editing = false
+                            onValueChange(hex)
+                        }
+                    }
+                    SettingChip(
+                        selected = !isPreset || editing,
+                        onClick = { editing = true },
+                        label = { Text(stringResource(R.string.chip_custom)) },
+                        modifier = Modifier.dpadFocus(CircleShape)
+                    )
+                }
+                if (editing || !isPreset) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            text = it.filter { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' }.take(6).uppercase()
+                            if (text.length == 6) onValueChange("#$text")
+                        },
+                        prefix = { Text("#") },
+                        singleLine = true,
+                        isError = text.length != 6,
+                        label = { Text(stringResource(R.string.setting_accent_hex)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                        keyboardActions = doneAndHide {},
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun Swatch(color: Color, name: String, selected: Boolean, onClick: () -> Unit) = Box(
+    Modifier
+        .size(48.dp)
+        .dpadFocus(CircleShape)
+        .clip(CircleShape)
+        .selectable(selected, role = Role.RadioButton, onClick = onClick)
+        .semantics { contentDescription = name }
+        .padding(6.dp)
+        .background(color, CircleShape),
+    contentAlignment = Alignment.Center
+) {
+    if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = if (color.luminance() > 0.4f) Color.Black else Color.White)
 }
 
 @Composable

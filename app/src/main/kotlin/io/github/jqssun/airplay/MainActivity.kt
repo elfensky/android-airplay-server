@@ -144,9 +144,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val theme by viewModel.pref(Prefs.THEME).collectAsState()
+            val accent by viewModel.pref(Prefs.ACCENT).collectAsState()
             val dark = when (theme) {
                 Prefs.LIGHT -> false
-                Prefs.DARK -> true
+                Prefs.DARK, Prefs.BLACK -> true
                 else -> isSystemInDarkTheme()
             }
             // enableEdgeToEdge only tracks the system setting, so keep bar icons in step with the override
@@ -156,7 +157,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AirPlayTheme(darkTheme = dark) {
+            AirPlayTheme(darkTheme = dark, black = theme == Prefs.BLACK, accent = accent) {
                 MainScreen(
                     viewModel = viewModel,
                     isInPip = isInPip.value,

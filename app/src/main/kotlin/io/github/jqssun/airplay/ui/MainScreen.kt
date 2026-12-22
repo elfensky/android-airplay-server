@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,7 +53,7 @@ import io.github.jqssun.airplay.ui.gestures.VolumeAndBrightnessGestureState
 import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
 import io.github.jqssun.airplay.ui.gestures.ZoomState
 import io.github.jqssun.airplay.viewmodel.DebugInfo
-import io.github.jqssun.airplay.ui.theme.AirPlayTheme
+import io.github.jqssun.airplay.ui.theme.PictureTheme
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -269,7 +270,7 @@ fun MainScreen(
         }
 
         // the controls stand on the picture, so they are light in the light theme too
-        AirPlayTheme(darkTheme = true) { Box(
+        PictureTheme { Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
@@ -515,11 +516,12 @@ fun MainScreen(
             onScanBegin = viewModel::audioScanBegin,
             onScanEnd = viewModel::audioScanEnd,
             onExit = { musicFullscreen = false },
-            coverSide = viewModel.pref(Prefs.COVER_SIDE).collectAsState().value
+            coverSide = viewModel.pref(Prefs.COVER_SIDE).collectAsState().value,
+            accent = viewModel.pref(Prefs.ACCENT).collectAsState().value
         )
     } else if (fullscreen) {
         BackHandler { fullscreen = false }
-        AirPlayTheme(darkTheme = true) {
+        PictureTheme {
             FullscreenVideo(
                 viewModel = viewModel,
                 video = video,
@@ -528,22 +530,26 @@ fun MainScreen(
             )
         }
     } else {
-        BackHandler(enabled = tab != Tab.OVERVIEW) { tab = Tab.OVERVIEW }
+        BackHandler(enabled = tab != Tab.OVERVIEW) { tab = if (tab == Tab.LOGS) Tab.SETTINGS else Tab.OVERVIEW }
         Surface(Modifier.fillMaxSize()) {
             if (tab == Tab.OVERVIEW) {
                 HomeScreen(
                     viewModel, viewModel.dacpPlayer, video,
                     onFullscreen = { fullscreen = true }, onPip = onPip, onLocalNetwork = onLocalNetwork,
                     onMusicFullscreen = if (musicAvailable) ({ musicFullscreen = true }) else null,
-                    onSettings = { tab = Tab.SETTINGS }, onLogs = { tab = Tab.LOGS },
+                    onSettings = { tab = Tab.SETTINGS },
                     showAudioMode = audioOnly
                 )
             } else {
+                // back from the logs, the settings show the same group and place
+                val saved = rememberSaveableStateHolder()
                 Column {
                     // the box below has the space for the navigation bar
                     Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
-                        if (tab == Tab.LOGS) LogsScreen(viewModel) { tab = Tab.OVERVIEW }
-                        else SettingsScreen(viewModel) { tab = Tab.OVERVIEW }
+                        if (tab == Tab.LOGS) LogsScreen(viewModel) { tab = Tab.SETTINGS }
+                        else saved.SaveableStateProvider(Tab.SETTINGS) {
+                            SettingsScreen(viewModel, onLogs = { tab = Tab.LOGS }) { tab = Tab.OVERVIEW }
+                        }
                     }
                     Box(Modifier.navigationBarsPadding()) {
                         AudioMiniController(

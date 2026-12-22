@@ -113,7 +113,18 @@
     <string name="chip_right">Right</string>
     <string name="chip_swap">Swap</string>
     <string name="setting_theme">Theme</string>
-    <string name="setting_theme_desc">System follows the device dark mode setting</string>
+    <string name="setting_theme_desc">System follows the device dark mode setting. Black turns the pixels of an OLED screen off.</string>
+    <string name="setting_accent">Accent color</string>
+    <string name="setting_accent_desc">Color of buttons and switches. The app makes it lighter or darker where text needs it.</string>
+    <string name="setting_accent_hex">Color code (RRGGBB)</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_violet">Violet</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_green">Green</string>
+    <string name="color_grey">Grey</string>
     <string name="setting_keep_screen_on">Keep screen on</string>
     <string name="setting_keep_screen_on_desc">Prevent sleeping while a sender is connected</string>
     <string name="setting_advertise_video">Advertise AirPlay video support</string>
@@ -155,8 +166,9 @@
     <string name="chip_device_portrait">Portrait</string>
     <string name="chip_device_landscape">Landscape</string>
     <string name="chip_system">System</string>
-    <string name="chip_light">Light</string>
-    <string name="chip_dark">Dark</string>
+    <string name="chip_light">White</string>
+    <string name="chip_dark">Night</string>
+    <string name="chip_black">Black (OLED)</string>
 
     <!-- Settings: Decode -->
     <string name="setting_h265">H.265 (HEVC)</string>
@@ -173,6 +185,7 @@
     <string name="setting_remote_keys_to_sender_desc">While mirroring, OK/play/pause and next/previous on the TV remote are sent to the sender (iPhone, iPad or Mac)</string>
 
     <!-- Settings: Developer -->
+    <string name="setting_logs_desc">Look at, export or clear the log, for example for a bug report</string>
     <string name="setting_developer_options">Developer options</string>
     <string name="setting_developer_options_desc">Show options for advanced users</string>
     <string name="setting_key_allow_frame_drop">MediaFormat.KEY_ALLOW_FRAME_DROP</string>

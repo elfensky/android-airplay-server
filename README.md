@@ -47,6 +47,7 @@ The app of version 0.0.36-elfensky.12 rendered these pictures. The covers are dr
 - Support for Picture-in-Picture, automatic resolution and mode switching
 - Optional PIN authentication
 - Video resolution, overscan, and frame rate control
+- White, night and black (OLED) themes with an accent color of your choice
 - Audio latency control and support for software decoder fallback
 - Debug overlay with real-time statistics (FPS, bitrate, codec, resolution, frame count, audio volume, etc.)
 - Android native media session integration with notification controls
@@ -76,7 +77,7 @@ am broadcast -n ren.lav.airplay/io.github.jqssun.airplay.SettingsReceiver -a io.
 
 | Start screen on a TV | Settings on a TV |
 |---|---|
-| ![The name of the receiver in large text, with buttons for stop, settings and logs](docs/images/tv-home.jpg) | ![Groups of settings on the left, the settings of one group on the right](docs/images/tv-settings.jpg) |
+| ![The name of the receiver in large text, with buttons for stop and settings](docs/images/tv-home.jpg) | ![Groups of settings on the left, the settings of one group on the right](docs/images/tv-settings.jpg) |
 
 | Phone | Music on a phone | Settings on a phone |
 |---|---|---|

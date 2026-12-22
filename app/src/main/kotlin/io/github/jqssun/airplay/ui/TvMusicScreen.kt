@@ -56,7 +56,7 @@ import androidx.media3.common.Player
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
-import io.github.jqssun.airplay.ui.theme.FIELD
+import io.github.jqssun.airplay.ui.theme.accentField
 import kotlinx.coroutines.delay
 
 /** Mirroring and AirPlay video have their own screens; without a title or a cover there is nothing to show. */
@@ -88,7 +88,6 @@ internal fun coverColor(pixels: IntArray): Color {
         return s[0] * (0.25f + saturation)
     }
     val best = sums.maxBy(::score)
-    if (best[0] == 0) return FIELD
     var c = Color(best[1] / best[0], best[2] / best[0], best[3] / best[0])
     while (c.luminance() > MAX_LUMINANCE) c = Color(c.red * 0.96f, c.green * 0.96f, c.blue * 0.96f)
     return c
@@ -97,9 +96,9 @@ internal fun coverColor(pixels: IntArray): Color {
 /** Length of a title in Latin letters: a Chinese, Japanese or Korean character is about twice as wide. */
 internal fun titleWidth(title: String): Int = title.length + title.count { it.code >= 0x2E80 }
 
-/** The colour beside this cover, or the colour of the app without one. */
-internal fun Bitmap?.fieldColor(): Color {
-    if (this == null) return FIELD
+/** The colour beside this cover, or [noCover] without one. */
+internal fun Bitmap?.fieldColor(noCover: Color): Color {
+    if (this == null) return noCover
     val small = Bitmap.createScaledBitmap(this, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX, true)
     val pixels = IntArray(COLOR_SAMPLE_PX * COLOR_SAMPLE_PX)
     small.getPixels(pixels, 0, COLOR_SAMPLE_PX, 0, 0, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX)
@@ -119,6 +118,7 @@ fun TvMusicScreen(
     onScanEnd: () -> Unit,
     onExit: () -> Unit,
     coverSide: String,
+    accent: String = Prefs.ACCENT.def,
 ) {
     val progress by player.progressState()
 
@@ -163,7 +163,7 @@ fun TvMusicScreen(
     BackHandler { if (controlsVisible) controlsVisible = false else onExit() }
 
     val fieldColor by animateColorAsState(
-        remember(shown.track.coverArt) { shown.track.coverArt.fieldColor() },
+        remember(shown.track.coverArt, accent) { shown.track.coverArt.fieldColor(accentField(accent)) },
         tween(FADE_MS), label = "field"
     )
     // the key that wakes the controls must not also press the button that then gets the focus
