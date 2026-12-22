@@ -23,7 +23,7 @@ This file holds the order of the work and the reason for that order. [FORK.md](.
 It comes first because each test needs a build. On 2026-12-17, four public releases were published in one evening to test one fix. Two of them carried a wrong claim.
 
 - [x] Local build: Android SDK 37, NDK 27.0.12077973, CMake 3.22.1 and JDK 21.
-- [x] Debug build with its own package ID (`ren.lav.airplay.dev`), so that a test never replaces the installed release. Stop the release app during a test: both use port 7000.
+- [x] Debug build with its own package ID (`ren.lav.airplay.dev`), so that a test never replaces the installed release. Stop the release app during a test: both use port 7000. Uninstall the debug app after the test: both start at boot, and only one gets the port.
 - [x] Run the JVM unit tests. CI runs them on each pull request and push.
 - [x] CI, first of all: a push builds, tests, tags and uploads the APK as an artifact. Only a manual start publishes the release.
 - [x] CI on pull requests: build, native tests, unit tests, and a check that a code change raises the version (`scripts/check-version-raise.sh`).
@@ -35,22 +35,27 @@ Closed on 2026-12-22. The iOS YouTube app stays paused after a drag on its progr
 
 ## Phase 3: failures that any user can meet
 
-- [ ] `POST /scrub?x` or `/rate?x` (no `=`) reads a null pointer and stops the app. Any device on the network can send it. Found by code reading on 2026-12-22.
-- [ ] [#110](https://github.com/jqssun/android-airplay-server/issues/110) The app closes on Android 8 devices without picture-in-picture. `enterPip()` has no feature check.
-- [ ] [#101](https://github.com/jqssun/android-airplay-server/issues/101) The receiver disappears from the iPhone's list on Android 14. The issue contains a tested patch. Keep it off by default at first: it replaces Android's own discovery.
-- [ ] [#111](https://github.com/jqssun/android-airplay-server/issues/111) A video playlist URL without `.m3u8` does not play. The issue contains a tested patch.
-- [ ] [#84](https://github.com/jqssun/android-airplay-server/issues/84) After a pause from the TV, the app shows "playing" again for some seconds. `onProgress` sets the playing state.
+Built in .10, each tested on the Mi Box S except where a line says otherwise.
+
+- [x] `POST /scrub?x` or `/rate?x` (no `=`) read a null pointer and stopped the app. Any device on the network could send it.
+- [x] [#110](https://github.com/jqssun/android-airplay-server/issues/110) The app closed on Android 8 devices without picture-in-picture. Not tested on such a device: none is available.
+- [x] [#101](https://github.com/jqssun/android-airplay-server/issues/101) The receiver disappeared from the iPhone's list on Android 14. The setting is off by default, because it replaces Android's own discovery. The test covers discovery on Android 9, not the Android 14 fault.
+- [x] [#111](https://github.com/jqssun/android-airplay-server/issues/111) A video playlist URL without `.m3u8` did not play.
+- [x] [#84](https://github.com/jqssun/android-airplay-server/issues/84) After a pause from the TV, the app showed "playing" again for some seconds.
+- [x] The TV remote did nothing in about 1 of 16 sessions. The sender's ID loses its leading zero in the RTSP header, so the mDNS lookup used a wrong name. Found during the #84 test.
 
 [#79](https://github.com/jqssun/android-airplay-server/issues/79) (playlist URL with a query string) is already in the fork through #86.
 
 ## Phase 4: release and announcement
 
 - [ ] Code review of everything after .4. The .5 to .8 changes had no independent review.
-- [ ] Open box tests: sound returns at once after a seek (#81), music without stutter (#107), and the AirPlay picker does not pause another player (#69).
+- [x] Box tests on 2026-12-22 with an iPad: sound returns at once after a seek (#81), music plays without stutter (#107), the AirPlay picker does not connect and so does not pause another player (#69), and the TV keys seek 10 s in both directions.
 - [ ] One comment per fixed upstream issue or pull request. The maintainer of the fork approves each text before it is posted.
 
 ## Later, not selected
 
+- With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.
+- Take the audio focus only when a connection stays for a moment, so that a short check by an Apple device does not pause another player (#69).
 - [#80](https://github.com/jqssun/android-airplay-server/pull/80) Keep PIN-paired senders after a restart.
 - [#116](https://github.com/jqssun/android-airplay-server/issues/116) Wrong mirroring colours on some Fire TV devices. No test device.
 - [#82](https://github.com/jqssun/android-airplay-server/issues/82) Mac mirroring: the audio offset changes at each connection.
