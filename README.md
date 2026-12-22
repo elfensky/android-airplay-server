@@ -70,6 +70,16 @@ am start -n ren.lav.airplay/io.github.jqssun.airplay.MainActivity
 am broadcast -n ren.lav.airplay/io.github.jqssun.airplay.SettingsReceiver -a io.github.jqssun.airplay.LIST_SETTINGS
 ```
 
+## Screens
+
+| Start screen on a TV | Settings on a TV |
+|---|---|
+| ![The name of the receiver in large text, with buttons for stop, settings and logs](docs/images/tv-home.jpg) | ![Groups of settings on the left, the settings of one group on the right](docs/images/tv-settings.jpg) |
+
+| Phone | Music on a phone | Settings on a phone |
+|---|---|---|
+| ![Start screen with the name of the receiver](docs/images/phone-home.jpg) | ![Album cover, title, controls and two volume sliders](docs/images/phone-music.jpg) | ![Settings in one list](docs/images/phone-settings.jpg) |
+
 ## Implementation
 
 This application uses the C-based [UxPlay](https://github.com/FDH2/UxPlay) library to implement the AirPlay/RAOP protocol, with a JNI bridge to the Android application layer. Audio can be decoded via MediaCodec or a software ALAC decoder, while mirroring video is decoded via MediaCodec and rendered to a SurfaceView. HLS sessions are served through a local playlist proxy.

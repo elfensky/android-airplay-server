@@ -1,0 +1,388 @@
+package io.github.jqssun.airplay.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
+import io.github.jqssun.airplay.Prefs
+import io.github.jqssun.airplay.R
+import io.github.jqssun.airplay.audio.TrackInfo
+import io.github.jqssun.airplay.service.AirPlayService.ServerState
+import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
+import io.github.jqssun.airplay.ui.theme.AirPlayTheme
+import io.github.jqssun.airplay.viewmodel.LocalNetworkAccess
+import io.github.jqssun.airplay.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/** Space to the screen edge: a TV can cut off the outer 5 %. */
+@Composable
+internal fun edge(): Dp = if (isTv()) 48.dp else 24.dp
+
+/** White while it has the focus, as the buttons of the music screen. */
+@Composable
+internal fun Pill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    selected: Boolean = false,
+    container: Color = Color.Transparent,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val strong = focused || filled
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(CircleShape)
+            .background(if (strong) colors.primary else if (selected) colors.secondaryContainer else container)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            label,
+            color = if (strong) colors.onPrimary else colors.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+/** Title of a sub-screen. A TV remote has its own Back key, so the arrow is for touch only. */
+@Composable
+internal fun ScreenTitle(text: String, onBack: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!isTv()) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back))
+            }
+        }
+        Text(
+            text, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).semantics { heading() }
+        )
+        actions()
+    }
+}
+
+@Composable
+internal fun HomeScreen(
+    viewModel: MainViewModel,
+    player: Player?,
+    video: @Composable () -> Unit,
+    onFullscreen: () -> Unit,
+    onPip: () -> Unit,
+    onLocalNetwork: () -> Unit,
+    onMusicFullscreen: (() -> Unit)?,
+    onSettings: () -> Unit,
+    onLogs: () -> Unit,
+    showAudioMode: Boolean,
+) {
+    val state by viewModel.serverState.collectAsState()
+    val localNetwork by viewModel.localNetwork.collectAsState()
+    val connections by viewModel.connectionCount.collectAsState()
+    val serverName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
+    val idlePreview by viewModel.pref(Prefs.IDLE_PREVIEW).collectAsState()
+    val mirroring by viewModel.mirroringActive.collectAsState()
+    val debugEnabled by viewModel.pref(Prefs.DEBUG_ENABLED).collectAsState()
+    val debugInfo by viewModel.debugInfo.collectAsState()
+    val running = state == ServerState.RUNNING
+    val grant = !running && localNetwork != LocalNetworkAccess.GRANTED
+    val music = showAudioMode && running && connections > 0
+    val tv = isTv()
+
+    val startFocus = remember { FocusRequester() }
+    var startFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(music) { if (tv) startFocus.requestFocusUntilLanded(attempts = 20) { startFocused } }
+
+    val pills: @Composable (Color) -> Unit = { container ->
+        val (label, action) = when {
+            grant -> (if (localNetwork == LocalNetworkAccess.SETTINGS) R.string.btn_open_settings else R.string.btn_allow) to onLocalNetwork
+            running -> R.string.btn_stop to viewModel::stopServer
+            else -> R.string.btn_start to viewModel::startServer
+        }
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(label), action, Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }, filled = !tv && !music, container = container)
+            Pill(stringResource(R.string.tab_settings), onSettings, container = container)
+            Pill(stringResource(R.string.tab_logs), onLogs, container = container)
+            if (music && onMusicFullscreen != null) {
+                Pill(stringResource(R.string.cd_fullscreen), onMusicFullscreen, container = container)
+            }
+            if (running && mirroring && !music) {
+                Pill(stringResource(R.string.cd_fullscreen), onFullscreen, container = container)
+                Pill(stringResource(R.string.cd_pip), onPip, container = container)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (music) {
+            NowPlaying(viewModel, player, pills)
+        } else {
+            val hasVideo = running && (mirroring || idlePreview)
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(edge())) {
+                val wide = maxWidth > 600.dp
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = if (wide) Alignment.TopEnd else Alignment.TopStart) {
+                        pills(Color.Transparent)
+                    }
+                    Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = if (hasVideo) 16.dp else 0.dp)) {
+                        if (hasVideo) {
+                            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { video() }
+                            ResolutionLabel(viewModel, Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                        }
+                    }
+                    val longName = titleWidth(serverName)
+                    val size = when {
+                        hasVideo -> 28
+                        longName <= 14 -> if (wide) 68 else 52
+                        longName <= 28 -> if (wide) 52 else 40
+                        else -> 34
+                    }
+                    Text(
+                        serverName, fontSize = size.sp, lineHeight = (size * 1.1f).sp, fontWeight = FontWeight.Bold,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        when {
+                            grant -> stringResource(R.string.local_network_label)
+                            state == ServerState.STOPPED -> stringResource(R.string.server_stopped)
+                            state == ServerState.ERROR -> stringResource(R.string.error_starting_server)
+                            connections > 0 -> stringResource(R.string.connected_count, connections)
+                            else -> stringResource(R.string.waiting_for_connection)
+                        },
+                        color = if (grant || state == ServerState.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        fontSize = 22.sp, lineHeight = 28.sp, modifier = Modifier.padding(top = 12.dp)
+                    )
+                    val hint = when {
+                        grant -> R.string.local_network_desc
+                        !running || mirroring -> null
+                        connections > 0 -> R.string.waiting_for_playback
+                        else -> R.string.choose_name_hint
+                    }
+                    if (hint != null) {
+                        Text(
+                            stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+        if (debugEnabled && connections > 0) {
+            DebugOverlay(debugInfo, Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ResolutionLabel(viewModel: MainViewModel, modifier: Modifier) {
+    val resolution by viewModel.videoResolution.collectAsState()
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(resolution) {
+        show = resolution.isNotEmpty()
+        delay(5000)
+        show = false
+    }
+    if (show) Text(resolution, modifier, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+}
+
+@Composable
+private fun NowPlaying(viewModel: MainViewModel, player: Player?, pills: @Composable (Color) -> Unit) {
+    val track by viewModel.trackInfo.collectAsState()
+    val art = track.coverArt
+    // the cover gives the colour, so this screen is dark in the light theme too
+    AirPlayTheme(darkTheme = true) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(remember(art) { art.fieldColor() })) {
+                if (maxWidth > maxHeight) {
+                    Row(Modifier.fillMaxSize()) {
+                        if (art != null) CoverImage(track, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                                .heightIn(min = this@BoxWithConstraints.maxHeight)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
+                                .padding(horizontal = 36.dp, vertical = if (isTv()) 36.dp else 16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // the labels of the buttons line up with the title
+                            Box(Modifier.offset(x = (-20).dp)) { pills(Color.Transparent) }
+                            Column { TrackAndControls(viewModel, player, track, titleSize = 32) }
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        // on a short screen the cover gets smaller, the controls keep their size
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                            if (art != null) CoverImage(track, Modifier.align(Alignment.TopCenter).aspectRatio(1f))
+                            Box(Modifier.safeDrawingPadding().padding(16.dp)) {
+                                pills(if (art == null) Color.Transparent else Color.Black.copy(alpha = 0.55f))
+                            }
+                        }
+                        Column(
+                            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
+                        ) { TrackAndControls(viewModel, player, track, titleSize = 36) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverImage(track: TrackInfo, modifier: Modifier) {
+    val art = track.coverArt ?: return
+    Image(
+        bitmap = remember(art) { art.asImageBitmap() },
+        contentDescription = stringResource(R.string.cd_cover_art),
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun TrackAndControls(viewModel: MainViewModel, player: Player?, track: TrackInfo, titleSize: Int) {
+    Text(
+        track.title.ifEmpty { stringResource(R.string.unknown_track) },
+        fontSize = titleSize.sp, lineHeight = (titleSize * 1.12f).sp, fontWeight = FontWeight.Bold,
+        maxLines = 2, overflow = TextOverflow.Ellipsis
+    )
+    if (track.artist.isNotEmpty()) {
+        Text(track.artist, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    }
+    if (track.album.isNotEmpty()) {
+        Text(
+            track.album, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp, lineHeight = 20.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+    if (player == null) return
+    val progress by player.progressState()
+    Spacer(Modifier.height(20.dp))
+    if (progress.durationMs > 0) {
+        ProgressLine(progress)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatVideoTime(progress.positionMs), fontSize = 14.sp)
+            Text(formatVideoTime(progress.durationMs), fontSize = 14.sp)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+    ) {
+        RoundButton(
+            Icons.Default.FastRewind, stringResource(R.string.cd_rewind),
+            onPress = { viewModel.audioScanBegin(false) }, onRelease = viewModel::audioScanEnd
+        )
+        RoundButton(Icons.Default.SkipPrevious, stringResource(R.string.cd_previous), onPress = { player.seekToPreviousMediaItem() })
+        RoundButton(
+            if (progress.playing) Icons.Default.Pause else Icons.Default.PlayArrow, stringResource(R.string.cd_play_pause),
+            onPress = { if (player.playWhenReady) player.pause() else player.play() },
+            size = 64.dp, filled = !isTv()
+        )
+        RoundButton(Icons.Default.SkipNext, stringResource(R.string.cd_next), onPress = { player.seekToNextMediaItem() })
+        RoundButton(
+            Icons.Default.FastForward, stringResource(R.string.cd_fast_forward),
+            onPress = { viewModel.audioScanBegin(true) }, onRelease = viewModel::audioScanEnd
+        )
+    }
+
+    val context = LocalContext.current
+    val serverVolume = remember { ServerVolumeState(context) }
+    DisposableEffect(serverVolume) { serverVolume.handleLifecycle(this) }
+    VolumeSlider(
+        icon = painterResource(R.drawable.ic_download),
+        label = stringResource(R.string.volume_server),
+        value = serverVolume.percentage / 100f,
+        onValueChange = { serverVolume.update((it * 100).roundToInt()) },
+        onStep = { serverVolume.adjust(it > 0) }
+    )
+    val clientVolume by viewModel.clientVolume.collectAsState()
+    val clientAdjustable by viewModel.clientVolumeAdjustable.collectAsState()
+    // sender reports back only after each dacp step
+    var clientDrag by remember { mutableStateOf<Float?>(null) }
+    val clientShown = clientDrag ?: clientVolume
+    VolumeSlider(
+        icon = painterResource(R.drawable.ic_upload),
+        label = stringResource(R.string.volume_client),
+        value = clientShown,
+        enabled = clientAdjustable,
+        onValueChange = { clientDrag = it; viewModel.setClientVolume(it) },
+        onValueChangeFinished = { clientDrag = null },
+        onStep = { viewModel.setClientVolume((clientShown + it * CLIENT_VOLUME_STEP).coerceIn(0f, 1f)) }
+    )
+}
+
+@Composable
+private fun VolumeSlider(
+    icon: Painter,
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onStep: (Int) -> Unit,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null)
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            onValueChangeFinished = onValueChangeFinished,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+                .semantics { contentDescription = label }
+                .dpadFocus()
+                .dpadAdjust(onLeft = { onStep(-1) }, onRight = { onStep(1) })
+        )
+        Text(
+            text = stringResource(R.string.volume_value, (value * 100).roundToInt()),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 40.dp)
+        )
+    }
+}
+
+// sender has 16 volume steps above mute
+private const val CLIENT_VOLUME_STEP = 1f / 16

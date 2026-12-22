@@ -1,0 +1,219 @@
+package io.github.jqssun.airplay.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.media.AudioManager
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jqssun.airplay.Prefs
+import io.github.jqssun.airplay.audio.DacpPlayer
+import io.github.jqssun.airplay.audio.TrackInfo
+import io.github.jqssun.airplay.service.AirPlayService.ServerState
+import io.github.jqssun.airplay.ui.theme.AirPlayTheme
+import io.github.jqssun.airplay.viewmodel.MainViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private const val TV = "w960dp-h540dp-land-television-xhdpi"
+private const val PHONE = "w411dp-h891dp-port-xhdpi"
+private const val SMALL_PHONE = "w360dp-h640dp-port-xhdpi"
+private const val PHONE_LANDSCAPE = "w891dp-h411dp-land-xhdpi"
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, qualifiers = TV)
+class AppScreensTest {
+
+    private val rule = createAndroidComposeRule<ComponentActivity>()
+
+    // the activity of the rule is not in the app's manifest
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            // as with a remote: in touch mode, buttons never have the focus
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+        }
+    }).around(rule)
+
+    private val viewModel by lazy {
+        MainViewModel(ApplicationProvider.getApplicationContext()).apply { set(Prefs.SERVER_NAME, "Living room") }
+    }
+
+    // the service fills these states; no service runs here
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> state(name: String, value: T) {
+        val field = MainViewModel::class.java.getDeclaredField("_$name").apply { isAccessible = true }
+        (field.get(viewModel) as MutableStateFlow<T>).value = value
+    }
+
+    private fun start(dark: Boolean = true) {
+        state("serverState", ServerState.RUNNING)
+        rule.setContent { AirPlayTheme(dark) { MainScreen(viewModel, onSurfaceAvailable = {}, onSurfaceDestroyed = {}) } }
+        rule.waitForIdle()
+    }
+
+    private fun startMusic(tv: Boolean = false) {
+        val track = TrackInfo("Here Comes the Sun", "The Beatles", "Abbey Road", coverArt = cover())
+        state("serverState", ServerState.RUNNING); state("connectionCount", 1); state("trackInfo", track)
+        state("clientVolumeAdjustable", true); state("clientVolume", 0.75f)
+        rule.activity.getSystemService(AudioManager::class.java).run {
+            setStreamVolume(AudioManager.STREAM_MUSIC, getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 6 / 10, 0)
+        }
+        val player = DacpPlayer(
+            Looper.getMainLooper(), { null },
+            { DacpPlayer.Snapshot(track, null, durationMs = 185_000, playing = true, active = true) }, { 89_000 }, {}
+        )
+        rule.mainClock.autoAdvance = false
+        rule.setContent { AirPlayTheme(true) { HomeScreen(viewModel, player, {}, {}, {}, {}, if (tv) ({}) else null, {}, {}, showAudioMode = true) } }
+        rule.mainClock.advanceTimeBy(2_000)
+    }
+
+    private fun cover() = System.getenv("COVER")?.let { android.graphics.BitmapFactory.decodeFile(it) }
+        ?: Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(226, 86, 47)) }
+
+    private fun remote() {
+        shadowOf(rule.activity.packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+    }
+
+    // one letter per key: l, r, u, d, and o for OK
+    private fun keys(text: String) = text.forEach { c ->
+        val k = when (c) { 'l' -> Key.DirectionLeft; 'r' -> Key.DirectionRight; 'u' -> Key.DirectionUp; 'd' -> Key.DirectionDown; else -> Key.Enter }
+        rule.onRoot().performKeyInput { pressKey(k) }
+        rule.waitForIdle()
+    }
+
+    private fun back() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    // the picture is in build/app-screens for a look by eye
+    private fun picture(name: String) {
+        val view = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        File("build/app-screens").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun `a TV reaches every settings group and comes back with the remote`() {
+        remote()
+        start()
+        rule.onNodeWithText("Living room").assertIsDisplayed()
+        rule.onNodeWithText("Stop").assertIsFocused()
+        picture("tv-home")
+        keys("ro")
+        rule.onNodeWithText("General").assertIsFocused()
+        picture("tv-settings-general")
+        keys("dd")
+        rule.onNodeWithText("Display").assertIsFocused()
+        rule.onNodeWithText("Album cover side").assertIsDisplayed()
+        // right into the settings, down past other rows, left: the open group gets the focus, not the nearest one
+        keys("rdd")
+        picture("tv-settings-display")
+        repeat(4) { keys("l") }
+        rule.onNodeWithText("Display").assertIsFocused()
+        rule.onNodeWithText("Album cover side").assertIsDisplayed()
+        keys("r")
+        back()
+        rule.onNodeWithText("Display").assertIsFocused()
+        back()
+        rule.onNodeWithText("Stop").assertIsFocused()
+    }
+
+    @Test
+    fun `the remote changes a setting`() {
+        remote()
+        start()
+        keys("roddrro")
+        assertEquals(Prefs.RIGHT, viewModel.pref(Prefs.COVER_SIDE).value)
+        picture("tv-cover-side")
+    }
+
+    @Test
+    fun `a TV shows music in the normal screen`() {
+        remote()
+        startMusic(tv = true)
+        rule.onNodeWithContentDescription("Sender volume").assertIsDisplayed()
+        picture("tv-music")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `phone screens`() {
+        start()
+        picture("phone-home")
+        rule.onNodeWithText("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("General").assertIsDisplayed()
+        picture("phone-settings")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Living room").assertIsDisplayed()
+        rule.onNodeWithText("Logs").performClick()
+        rule.waitForIdle()
+        picture("phone-logs")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `phone in the light theme`() {
+        start(dark = false)
+        picture("phone-home-light")
+        rule.onNodeWithText("Settings").performClick()
+        rule.waitForIdle()
+        picture("phone-settings-light")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `phone music`() {
+        startMusic()
+        rule.onNodeWithContentDescription("Sender volume").assertIsDisplayed()
+        picture("phone-music")
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun `a small phone keeps all music controls on the screen`() {
+        startMusic()
+        rule.onNodeWithContentDescription("Sender volume").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play/Pause").assertIsDisplayed()
+        picture("small-phone-music")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_LANDSCAPE)
+    fun `phone in landscape`() {
+        startMusic()
+        rule.onNodeWithContentDescription("Play/Pause").assertIsDisplayed()
+        picture("landscape-music")
+    }
+}

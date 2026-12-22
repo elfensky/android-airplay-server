@@ -55,6 +55,7 @@ import androidx.media3.common.Player
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
+import io.github.jqssun.airplay.ui.theme.FIELD
 import kotlinx.coroutines.delay
 
 /** Mirroring and AirPlay video have their own screens; without a title or a cover there is nothing to show. */
@@ -86,7 +87,7 @@ internal fun coverColor(pixels: IntArray): Color {
         return s[0] * (0.25f + saturation)
     }
     val best = sums.maxBy(::score)
-    if (best[0] == 0) return NO_COVER_COLOR
+    if (best[0] == 0) return FIELD
     var c = Color(best[1] / best[0], best[2] / best[0], best[3] / best[0])
     while (c.luminance() > MAX_LUMINANCE) c = Color(c.red * 0.96f, c.green * 0.96f, c.blue * 0.96f)
     return c
@@ -95,14 +96,16 @@ internal fun coverColor(pixels: IntArray): Color {
 /** Length of a title in Latin letters: a Chinese, Japanese or Korean character is about twice as wide. */
 internal fun titleWidth(title: String): Int = title.length + title.count { it.code >= 0x2E80 }
 
-private fun Bitmap.coverColor(): Color {
+/** The colour beside this cover, or the colour of the app without one. */
+internal fun Bitmap?.fieldColor(): Color {
+    if (this == null) return FIELD
     val small = Bitmap.createScaledBitmap(this, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX, true)
     val pixels = IntArray(COLOR_SAMPLE_PX * COLOR_SAMPLE_PX)
     small.getPixels(pixels, 0, COLOR_SAMPLE_PX, 0, 0, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX)
     return coverColor(pixels)
 }
 
-private data class Progress(val positionMs: Long, val durationMs: Long, val playing: Boolean)
+internal data class Progress(val positionMs: Long, val durationMs: Long, val playing: Boolean)
 
 private data class Shown(val track: TrackInfo, val coverRight: Boolean)
 
@@ -116,12 +119,7 @@ fun TvMusicScreen(
     onExit: () -> Unit,
     coverSide: String,
 ) {
-    val progress by produceState(player.progress(), player) {
-        while (true) {
-            value = player.progress()
-            delay(500)
-        }
-    }
+    val progress by player.progressState()
 
     // title and cover arrive one after the other: wait for both, so the old cover does not move with the new title
     var shown by remember { mutableStateOf(Shown(track, coverOnRight(coverSide, 0, 0))) }
@@ -164,7 +162,7 @@ fun TvMusicScreen(
     BackHandler { if (controlsVisible) controlsVisible = false else onExit() }
 
     val fieldColor by animateColorAsState(
-        remember(shown.track.coverArt) { shown.track.coverArt?.coverColor() ?: NO_COVER_COLOR },
+        remember(shown.track.coverArt) { shown.track.coverArt.fieldColor() },
         tween(FADE_MS), label = "field"
     )
     // the key that wakes the controls must not also press the button that then gets the focus
@@ -242,6 +240,23 @@ fun TvMusicScreen(
     }
 }
 
+@Composable
+internal fun Player?.progressState(): State<Progress> = produceState(progress(), this) {
+    while (true) {
+        value = progress()
+        delay(500)
+    }
+}
+
+/** A line, not a slider: AirPlay music has no command to move to a position. */
+@Composable
+internal fun ProgressLine(progress: Progress) {
+    val fraction = (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
+    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.White))
+    }
+}
+
 private fun Player?.progress() = Progress(
     positionMs = this?.currentPosition ?: 0,
     durationMs = this?.duration?.coerceAtLeast(0) ?: 0,
@@ -308,10 +323,7 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
         Spacer(Modifier.height(24.dp + controlsHeight))
         Column(Modifier.height(PROGRESS_HEIGHT).wrapContentHeight(Alignment.Top, unbounded = true)) {
             if (progress.durationMs > 0) {
-                val fraction = (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.White))
-                }
+                ProgressLine(progress)
                 AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut()) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(formatVideoTime(progress.positionMs), color = Color.White, fontSize = 14.sp)
@@ -325,13 +337,14 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
 
 /** With [onRelease], the button acts while it is held: rewind and fast forward run until the release. */
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     icon: ImageVector,
     description: String,
     onPress: () -> Unit,
     modifier: Modifier = Modifier,
     onRelease: () -> Unit = {},
     size: Dp = 48.dp,
+    filled: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
@@ -362,10 +375,10 @@ private fun RoundButton(
                 })
             }
             .clip(CircleShape)
-            .background(if (focused) Color.White else Color.Transparent),
+            .background(if (focused || filled) Color.White else Color.Transparent),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, Modifier.size(size * 0.56f), tint = if (focused) Color.Black else Color.White)
+        Icon(icon, null, Modifier.size(size * 0.56f), tint = if (focused || filled) Color.Black else Color.White)
     }
 }
 
@@ -376,7 +389,6 @@ private val MEDIA_KEYS = setOf(
     Key.MediaFastForward, Key.MediaRewind, Key.MediaStop, Key.HeadsetHook
 )
 
-private val NO_COVER_COLOR = Color(0xFF1F4746)
 private val PROGRESS_HEIGHT = 28.dp
 
 // white text then has a contrast of 7:1, and the paler album line stays above 4.5:1

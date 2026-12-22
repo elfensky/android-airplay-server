@@ -11,18 +11,16 @@
     <string name="stop_service">Stop</string>
 
     <!-- Tabs -->
-    <string name="tab_overview">Overview</string>
     <string name="tab_logs">Logs</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Overview -->
     <string name="server_stopped">Server stopped</string>
-    <string name="waiting_for_connection">Waiting for connection...</string>
+    <string name="waiting_for_connection">Ready for AirPlay</string>
+    <string name="choose_name_hint">Choose this name on your iPhone, iPad or Mac</string>
     <string name="waiting_for_playback">Press start on the sender...</string>
     <string name="error_starting_server">Error starting server</string>
     <string name="connected_count">%d connected</string>
-    <string name="error_label">Error</string>
-    <string name="stopped_label">Stopped</string>
     <string name="btn_start">Start</string>
     <string name="btn_stop">Stop</string>
     <string name="btn_allow">Allow</string>
@@ -79,10 +77,10 @@
     <string name="export_logs_chooser_title">Export logs</string>
 
     <!-- Settings sections -->
-    <string name="section_server">Server</string>
+    <string name="section_server">General</string>
     <string name="section_connection">Connection</string>
     <string name="section_display">Display</string>
-    <string name="section_decode">Decode</string>
+    <string name="section_decode">Playback</string>
     <string name="section_developer">Developer</string>
 
     <!-- Settings: Server -->
