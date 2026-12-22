@@ -2,7 +2,7 @@
 
 This file holds the order of the work and the reason for that order. [FORK.md](../FORK.md) describes what the fork contains today.
 
-**State on 2026-12-22:** v0.0.36-elfensky.12 is the latest release. The APK that CI built was tested on the Mi Box S first, as an update of .10. Upstream has merged nothing since v0.0.36 (2026-10-19).
+**State on 2026-12-22:** v0.0.36-elfensky.16 is the latest release: the new look, the donation link, and an app that opens at the first sound, picture, video or PIN, not at each connection. The APK that CI built was tested on the Mi Box S first, as an update of .15. Upstream has merged nothing since v0.0.36 (2026-10-19).
 
 **Checks before each release:** native tests, JVM unit tests, `assembleRelease`, one test on a real TV box, and a code review.
 
@@ -97,7 +97,6 @@ Other items:
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.
 - A seek in a live stream still reports speed 0 while it loads, so the sender may pause. Not tested.
-- Take the audio focus only when a connection stays for a moment, so that a short check by an Apple device does not pause another player (#69).
 - [#80](https://github.com/jqssun/android-airplay-server/pull/80) Keep PIN-paired senders after a restart.
 - [#116](https://github.com/jqssun/android-airplay-server/issues/116) Wrong mirroring colours on some Fire TV devices. No test device.
 - [#82](https://github.com/jqssun/android-airplay-server/issues/82) Mac mirroring: the audio offset changes at each connection.
