@@ -1,9 +1,11 @@
 package io.github.jqssun.airplay.service
 
 import android.app.Application
+import android.media.AudioManager
 import android.opengl.EGL14
 import android.opengl.EGLSurface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,10 +29,13 @@ class SessionStartTest {
 
     private fun opened() = shadowOf(service).run { ShadowLooper.idleMainLooper(); nextStartedActivity }
 
+    private fun focus() = shadowOf(service.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
+
     @Test
     fun `a bare connection does not open the app and is not a session that ends`() {
         service.onConnectionInit()
         assertNull(opened())
+        assertNull(focus())
         service.onConnectionDestroy()
         assertNull(opened())
         assertEquals(0L, service.endedSession.value)
@@ -40,13 +45,14 @@ class SessionStartTest {
     fun `each start signal opens the app once for each session`() {
         val signals = listOf<() -> Unit>(
             { service.onAudioFormat(2, 352, false) }, { service.onMirrorRunning(true) },
-            { service.onVideoSessionPoll() }, { service.onDisplayPin("1234") }
+            { service.onVideoSessionPoll() }, { service.onVideoPlay("http://10.0.0.2/a.m3u8", 0f) }, { service.onDisplayPin("1234") }
         )
         signals.forEachIndexed { i, signal ->
             service.onConnectionInit()
             signal()
             val session = i + 1L
             assertEquals(session, opened()!!.getLongExtra(AirPlayService.EXTRA_LAUNCHED_FOR_SESSION, 0L))
+            assertNotNull(focus())
             signal(); service.onConnectionInit()
             assertNull(opened())
             service.onConnectionDestroy()

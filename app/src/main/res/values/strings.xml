@@ -92,8 +92,8 @@
     <string name="setting_boot_auto_start">Start server at boot</string>
     <string name="setting_boot_auto_start_desc">Start the AirPlay server when the device starts</string>
     <string name="setting_run_in_background">Run in background</string>
-    <string name="setting_pause_other_audio">Pause other apps on connect</string>
-    <string name="setting_pause_other_audio_desc">Pauses Spotify and other players while a sender is connected</string>
+    <string name="setting_pause_other_audio">Pause other apps</string>
+    <string name="setting_pause_other_audio_desc">Pauses Spotify and other players when a sender starts to play</string>
     <string name="setting_run_in_background_desc">Keep the server running after leaving the app</string>
 
     <!-- Settings: Connection -->
@@ -126,8 +126,8 @@
     <string name="setting_alac_desc">Offer ALAC in the mDNS record; used for music streaming</string>
     <string name="setting_aac">Advertise AAC codec</string>
     <string name="setting_aac_desc">Offer AAC-ELD/AAC-LC in the mDNS record; used for screen mirroring audio</string>
-    <string name="setting_launch_on_connect">Open this application on connect</string>
-    <string name="setting_launch_on_connect_desc">Show the screen when a sender connects</string>
+    <string name="setting_launch_on_connect">Open this application for a sender</string>
+    <string name="setting_launch_on_connect_desc">Show the screen when a sender starts sound, picture or video</string>
     <string name="setting_launch_on_connect_no_permission">Tap to grant Display over other apps permission</string>
     <string name="setting_after_session">When AirPlay stops</string>
     <string name="setting_after_session_desc">Previous screen: only when this app opened itself for the session. Home screen: whenever this app is on screen.</string>
