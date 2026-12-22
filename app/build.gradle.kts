@@ -33,8 +33,8 @@ android {
         applicationId = "ren.lav.airplay"
         minSdk = 23
         targetSdk = 37
-        versionCode = 3608
-        versionName = "0.0.36-elfensky.8"
+        versionCode = 3609
+        versionName = "0.0.36-elfensky.9"
 
         externalNativeBuild {
             cmake {
@@ -52,6 +52,8 @@ android {
 
     buildTypes {
         debug {
+            // installs beside the release; stop the release app during a test, both use port 7000
+            applicationIdSuffix = ".dev"
             ndk { abiFilters += allAbis }
         }
         release {

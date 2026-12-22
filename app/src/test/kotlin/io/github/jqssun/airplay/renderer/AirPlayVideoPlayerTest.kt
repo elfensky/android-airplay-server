@@ -15,6 +15,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 // FakeMediaSourceFactory serves every MediaItem as one window of this length
 private const val FAKE_DURATION_S = FakeTimeline.TimelineWindowDefinition.DEFAULT_WINDOW_DURATION_US / 1_000_000f
@@ -67,5 +69,32 @@ class AirPlayVideoPlayerTest {
         TestPlayerRunHelper.run(exo).untilState(Player.STATE_READY)
 
         assertEquals(Pair(Player.STATE_READY, true), Pair(exo.playbackState, exo.playWhenReady))
+    }
+
+    @Test
+    fun `a load after a seek reports the play speed to the sender`() {
+        TestPlayerRunHelper.run(exo).untilState(Player.STATE_READY)
+        snapshots.clear()
+
+        player.scrub(5f)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val loading = snapshots.first()
+        assertEquals(listOf(5f, 1f, true), listOf(loading.position, loading.senderRate, loading.buffering))
+    }
+
+    @Test
+    fun `a report before the seek runs has the target position`() {
+        TestPlayerRunHelper.run(exo).untilState(Player.STATE_READY)
+        shadowOf(Looper.getMainLooper()).idle()
+        snapshots.clear()
+
+        // the next report is due now, ahead of the seek that scrub() posts
+        ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+        player.scrub(5f)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val early = snapshots.first()
+        assertEquals(Pair(5f, false), Pair(early.position, early.buffering))
     }
 }
