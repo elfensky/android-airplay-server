@@ -741,7 +741,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _durationMs.value = info.durationMs
         _playing.value = info.playing
         _refreshDacpPlayer()
-        _updateMediaNotification()
+        _updateMediaMetadata()
     }
 
     private val _endSoundOnly = Runnable {
@@ -1093,6 +1093,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     override fun onMirrorRunning(running: Boolean) {
         if (running) _openSession()
+        // a mirror that starts directly after a song must not wait for the music screen to end
+        if (running) _mainHandler.post(_endSoundOnly)
         if (running) videoRenderer.startSession() else {
             videoRenderer.stopSession()
             _mirroringActive.value = false

@@ -95,5 +95,13 @@ class SessionStartTest {
         service.onVideoStop()
         ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS)
         assertEquals(false, service.soundOnly.value)
+
+        // a mirror goes full screen only if the music is over when it starts
+        service.onVideoPlay("http://10.0.0.2/c.m3u8", 0f)
+        video.onMedia!!(song, true)
+        service.onVideoStop()
+        service.onMirrorRunning(true)
+        ShadowLooper.idleMainLooper()
+        assertEquals(false, service.soundOnly.value)
     }
 }

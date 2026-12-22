@@ -1,6 +1,6 @@
 # TV music screen: design
 
-State: built in 0.0.36-elfensky.11, corrected in .12. The blended background came in .18 and is not tested on a TV yet. Tested on a Mi Box S (Android 9) with a 1080p TV on 2026-12-22.
+State: built in 0.0.36-elfensky.11, corrected in .12. The blended background came in .18. It was tested on the Mi Box S on 2026-12-22 with a simulated sender, not with a real iPhone. Tested on a Mi Box S (Android 9) with a 1080p TV on 2026-12-22.
 
 ## Goal
 

@@ -278,7 +278,8 @@ static void _audio_remote_control_id(void *cls, const char *dacp_id, const char 
 
 /* also called for AirPlay Video, which has no audio stream to announce the remote control */
 static void _export_dacp(void *cls, const char *active_remote, const char *dacp_id) {
-    _audio_remote_control_id(cls, dacp_id, active_remote);
+    /* an empty ID would remove the address of the running session */
+    if (dacp_id) _audio_remote_control_id(cls, dacp_id, active_remote);
 }
 
 static void _audio_set_progress(void *cls, uint32_t *start, uint32_t *curr, uint32_t *end) {
