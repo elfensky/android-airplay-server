@@ -143,6 +143,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private val _videoTitle = MutableStateFlow("")
     val videoTitle = _videoTitle.asStateFlow()
 
+    /** An AirPlay Video stream without a picture, such as music from Plex: the screens show it as music. */
+    private val _soundOnly = MutableStateFlow(false)
+    val soundOnly = _soundOnly.asStateFlow()
+
     // recent /playback-info polls with no playback = pending video; polls start ~1s before /play
     @Volatile private var _lastVideoPollAt = 0L
     @Volatile private var _videoPollSuppressed = false
@@ -240,11 +244,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
                     artworkData = _coverArtBytes,
                     durationMs = _durationMs.value,
                     playing = _playing.value,
-                    active = _audioOnly.value && _connectionCount.value > 0,
+                    active = (_audioOnly.value || _soundOnly.value) && _connectionCount.value > 0,
                 )
             },
             positionMs = ::currentPositionMs,
             setPlaying = ::_setPlaying,
+            playLocally = ::_playLocally,
         )
         mediaSession = MediaSessionCompat(this, "AirPlay").apply {
             setCallback(object : MediaSessionCompat.Callback() {
@@ -277,10 +282,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
                     if (_videoPlaybackActive.value) airPlayVideoPlayer.scrub(pos / 1000f)
                 }
                 override fun onSkipToNext() {
-                    if (!_videoPlaybackActive.value) dacpController?.nextItem()
+                    dacpController?.nextItem()
                 }
                 override fun onSkipToPrevious() {
-                    if (!_videoPlaybackActive.value) dacpController?.prevItem()
+                    dacpController?.prevItem()
                 }
             })
         }
@@ -321,12 +326,15 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _videoPlaybackAspect.value = aspect
             _videoPlaybackSize.value = width to height
         }
-        airPlayVideoPlayer.onTitle = { _videoTitle.value = it ?: "" }
+        airPlayVideoPlayer.onMedia = { metadata, soundOnly ->
+            _videoTitle.value = metadata.title?.toString() ?: ""
+            if (soundOnly) _showSoundOnly(metadata) else _endSoundOnly.run()
+        }
         airPlayVideoPlayer.onEnded = { _endVideoPlayback("AirPlay Video stopped (player)") }
         airPlayVideoPlayer.onError = { log(it) }
         airPlayVideoPlayer.onPlaybackInfo = { snapshot ->
             if (nativeHandle != 0L) {
-                NativeBridge.nativeUpdatePlaybackInfo(nativeHandle, snapshot.position, snapshot.duration, snapshot.senderRate, snapshot.ready)
+                NativeBridge.nativeUpdatePlaybackInfo(nativeHandle, snapshot.position, snapshot.duration, snapshot.senderRate, snapshot.ready, snapshot.ended)
             }
             if (_videoPlaybackActive.value) {
                 _updateVideoPlaybackState(snapshot.position, snapshot.rate)
@@ -338,6 +346,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
                     skipSilence = snapshot.skipSilence,
                     buffering = snapshot.buffering,
                 )
+                if (_soundOnly.value) _updateSoundOnly(_videoPlaybackInfo.value)
             }
         }
         lifecycleScope.launch {
@@ -581,6 +590,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         mediaSession?.isActive = false
         _audioOnly.value = false
         _videoPlaybackActive.value = false
+        _soundOnly.value = false
         _mirroringActive.value = false
         _videoPlaybackInfo.value = VideoPlaybackInfo()
         _lastVideoPollAt = 0
@@ -651,6 +661,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _videoPollSuppressed = true
         _videoPlaybackActive.value = false
         airPlayVideoPlayer.stop()
+        // the next song comes as a new stream: keep the music screen until then
+        _mainHandler.postDelayed(_endSoundOnly, VIDEO_POLL_PENDING_TIMEOUT_MS)
         if (!_audioOnly.value) mediaSession?.isActive = false
         log(message)
     }
@@ -697,12 +709,72 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         // the song before the video must not come back after it; music that resumes announces itself again
         _setAudioOnly(false)
         _videoPlaybackActive.value = true
+        _mainHandler.removeCallbacks(_endSoundOnly)
         airPlayVideoPlayer.play(location, startPositionSeconds)
         // claim media-button routing for keys that arrive as media-session events
         mediaSession?.isActive = true
         val scheme = location.substringBefore("://", missingDelimiterValue = "").lowercase()
             .let { if (it.isEmpty() || it in LOGGED_SCHEMES) it else "other" }
         log("AirPlay Video play: $scheme://$REDACTED @ ${startPositionSeconds}s")
+    }
+
+    private fun _showSoundOnly(metadata: androidx.media3.common.MediaMetadata) {
+        if (!_soundOnly.value) log("AirPlay Video without a picture: shown as music")
+        _soundOnly.value = true
+        val art = metadata.artworkData
+        val cover = if (art.contentEquals(_coverArtBytes)) _trackInfo.value.coverArt else art?.let(TrackInfo::decodeCover)
+        _coverArtBytes = art
+        _trackInfo.value = TrackInfo(
+            title = metadata.title?.toString() ?: getString(R.string.unknown_track),
+            artist = metadata.artist?.toString() ?: "",
+            album = metadata.albumTitle?.toString() ?: "",
+            coverArt = cover,
+        )
+        _updateMediaMetadata()
+        _refreshDacpPlayer()
+    }
+
+    private fun _updateSoundOnly(info: VideoPlaybackInfo) {
+        _positionMs.value = info.positionMs
+        _progressBaseTime = 0
+        if (_durationMs.value == info.durationMs && _playing.value == info.playing) return
+        _durationMs.value = info.durationMs
+        _playing.value = info.playing
+        _refreshDacpPlayer()
+        _updateMediaMetadata()
+    }
+
+    private val _endSoundOnly = Runnable {
+        if (!_soundOnly.value) return@Runnable
+        _soundOnly.value = false
+        if (!_audioOnly.value) {
+            _coverArtBytes = null
+            _trackInfo.value = TrackInfo()
+            _positionMs.value = 0
+            _durationMs.value = 0
+        }
+        _refreshDacpPlayer()
+        _updateMediaNotification()
+    }
+
+    /** This device plays a stream without a picture itself, so play and pause need no command to the sender. */
+    private fun _playLocally(playing: Boolean): Boolean {
+        if (!_soundOnly.value || !_videoPlaybackActive.value) return false
+        _playing.value = playing
+        airPlayVideoPlayer.setPlaying(playing)
+        _refreshDacpPlayer()
+        _updateMediaNotification()
+        return true
+    }
+
+    /** Rewind or fast forward: the sender scans until [scanEnd], a stream without a picture moves one step. */
+    fun scanBegin(forward: Boolean) {
+        if (_soundOnly.value) seekVideoBy(if (forward) VIDEO_SEEK_STEP_MS else -VIDEO_SEEK_STEP_MS)
+        else dacpController?.run { if (forward) beginFastForward() else beginRewind() }
+    }
+
+    fun scanEnd() {
+        if (!_soundOnly.value) dacpController?.playResume()
     }
 
     override fun onVideoScrub(positionSeconds: Float) {
@@ -889,6 +961,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         if (_connectionCount.value == 0) {
             // clients may drop without POST /stop; must run before the poll-state reset
             _endVideoPlayback("AirPlay Video stopped (disconnect)")
+            _mainHandler.post(_endSoundOnly)
             // last client gone: release audio output devices to save power
             audioRenderer.stop()
             _audioOnly.value = false
@@ -1020,6 +1093,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     override fun onMirrorRunning(running: Boolean) {
         if (running) _openSession()
+        // a mirror that starts directly after a song must not wait for the music screen to end
+        if (running) _mainHandler.post(_endSoundOnly)
         if (running) videoRenderer.startSession() else {
             videoRenderer.stopSession()
             _mirroringActive.value = false
@@ -1059,6 +1134,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     fun togglePlayPause() {
         val nowPlaying = !_playing.value
+        if (_playLocally(nowPlaying)) return
         _setPlaying(nowPlaying)
         dacpController?.let { if (nowPlaying) it.play() else it.pause() }
     }
@@ -1117,6 +1193,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
                     PlaybackStateCompat.ACTION_PAUSE or
                     PlaybackStateCompat.ACTION_PLAY_PAUSE or
                     PlaybackStateCompat.ACTION_STOP or
+                    PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
+                    PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
                     PlaybackStateCompat.ACTION_FAST_FORWARD or
                     PlaybackStateCompat.ACTION_REWIND or
                     PlaybackStateCompat.ACTION_SEEK_TO
@@ -1246,7 +1324,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         val intent = Intent(this, MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val info = _trackInfo.value
-        val isAudio = _audioOnly.value && info.title.isNotEmpty()
+        val isAudio = (_audioOnly.value || _soundOnly.value) && info.title.isNotEmpty()
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)

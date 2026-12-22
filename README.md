@@ -32,6 +32,17 @@ When a sender plays only sound, a TV shows a full-screen music view (this fork o
 
 The app of version 0.0.36-elfensky.15 rendered these pictures. The covers are drawings, not the real album art.
 
+Some apps, such as Plex, send music as a video stream without a picture. It has the same music view. The view shows the title and the cover when the stream contains them. Plex usually converts the music and then sends neither, so the view shows "Unknown".
+
+### Music from one app, pictures from another
+
+AirPlay music continues in the background. So a TV with Google Cast can show pictures at the same time:
+
+1. Play the music with AirPlay to this receiver, for example from Plexamp on an iPad.
+2. Cast the photos with Google Cast to the same TV, for example from Immich on a phone.
+
+The music comes from this app, the pictures come from the Google Cast app of the TV. The setting "Run in background" must be on. Seen on a Mi Box S with Plexamp and Immich. Videos in Immich also need Google Cast: over AirPlay the Immich app stays on its loading symbol. A video over Google Cast can stop the music, because both use the sound output. That case is not tested.
+
 ## Compatibility
 
 - Android 7.0+, including Android TV

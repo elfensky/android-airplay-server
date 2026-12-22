@@ -3,9 +3,14 @@ package io.github.jqssun.airplay.renderer
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.test.utils.ExoPlayerTestRunner
+import androidx.media3.test.utils.FakeMediaSource
 import androidx.media3.test.utils.FakeMediaSourceFactory
 import androidx.media3.test.utils.FakeTimeline
 import androidx.media3.test.utils.TestExoPlayerBuilder
@@ -32,18 +37,21 @@ class AirPlayVideoPlayerTest {
     private lateinit var player: AirPlayVideoPlayer
     private val snapshots = mutableListOf<PlaybackSnapshot>()
     private var endedCalls = 0
+    private val soundOnly = mutableListOf<Boolean>()
+    private var media: MediaSource.Factory = FakeMediaSourceFactory()
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         player = AirPlayVideoPlayer(context) { ctx ->
             TestExoPlayerBuilder(ctx)
-                .setMediaSourceFactory(FakeMediaSourceFactory())
+                .setMediaSourceFactory(media)
                 .build()
                 .also { exo = it }
         }
         player.onPlaybackInfo = { snapshots += it }
         player.onEnded = { endedCalls++ }
+        player.onMedia = { _, sound -> soundOnly += sound }
         player.play(ANY_LOCATION, 0f)
         shadowOf(Looper.getMainLooper()).idle()
     }
@@ -56,9 +64,25 @@ class AirPlayVideoPlayerTest {
         // a sender that asked for actionAtItemEnd = pause sees a paused player at the end,
         // and the session stays up for its next /scrub or /stop
         assertEquals(
-            Pair(0, PlaybackSnapshot(FAKE_DURATION_S, FAKE_DURATION_S, rate = 0f, ready = true, playWhenReady = true)),
+            Pair(0, PlaybackSnapshot(FAKE_DURATION_S, FAKE_DURATION_S, rate = 0f, ready = true, playWhenReady = true, ended = true)),
             Pair(endedCalls, snapshots.last()),
         )
+    }
+
+    @Test
+    fun `only a stream without a picture is sound only`() {
+        fun play(vararg formats: Format): Set<Boolean> {
+            soundOnly.clear()
+            media = object : MediaSource.Factory by FakeMediaSourceFactory() {
+                override fun createMediaSource(mediaItem: MediaItem) = FakeMediaSource(FakeTimeline(), *formats)
+            }
+            player.play(ANY_LOCATION, 0f)
+            shadowOf(Looper.getMainLooper()).idle()
+            TestPlayerRunHelper.run(exo).untilState(Player.STATE_READY)
+            return soundOnly.toSet()
+        }
+        assertEquals(setOf(false), play(ExoPlayerTestRunner.VIDEO_FORMAT, ExoPlayerTestRunner.AUDIO_FORMAT))
+        assertEquals(setOf(true), play(ExoPlayerTestRunner.AUDIO_FORMAT))
     }
 
     @Test

@@ -51,6 +51,7 @@ void android_callbacks_init(android_callback_ctx_t *ctx, JNIEnv *env, jobject ca
     ctx->playback_duration = 0.0;
     ctx->playback_rate = 0.0f;
     ctx->playback_ready = 0;
+    ctx->playback_ended = 0;
 
     jclass cls = (*env)->GetObjectClass(env, callback_obj);
     ctx->on_video_data = (*env)->GetMethodID(env, cls, "onVideoData", "([BJZ)V");
@@ -91,8 +92,9 @@ void android_callbacks_destroy(android_callback_ctx_t *ctx, JNIEnv *env) {
 }
 
 void android_callbacks_update_playback_info(android_callback_ctx_t *ctx, double position,
-                                             double duration, float rate, int ready) {
+                                             double duration, float rate, int ready, int ended) {
     pthread_mutex_lock(&ctx->playback_info_lock);
+    ctx->playback_ended = ended;
     ctx->playback_position = position;
     ctx->playback_duration = duration;
     ctx->playback_rate = rate;
@@ -139,6 +141,7 @@ static void _conn_init(void *cls) {
         ctx->playback_duration = 0.0;
         ctx->playback_rate = 0.0f;
         ctx->playback_ready = 0;
+        ctx->playback_ended = 0;
     }
     pthread_mutex_unlock(&ctx->playback_info_lock);
     JNIEnv *env = _get_env(ctx);
@@ -273,6 +276,12 @@ static void _audio_remote_control_id(void *cls, const char *dacp_id, const char 
     (*env)->DeleteLocalRef(env, jremote);
 }
 
+/* also called for AirPlay Video, which has no audio stream to announce the remote control */
+static void _export_dacp(void *cls, const char *active_remote, const char *dacp_id) {
+    /* an empty ID would remove the address of the running session */
+    if (dacp_id) _audio_remote_control_id(cls, dacp_id, active_remote);
+}
+
 static void _audio_set_progress(void *cls, uint32_t *start, uint32_t *curr, uint32_t *end) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
     JNIEnv *env = _get_env(ctx);
@@ -327,7 +336,7 @@ static void _video_play(void *cls, const char *location, const float start_posit
     pthread_mutex_lock(&ctx->playback_info_lock);
     ctx->play_ready = 0;
     pthread_mutex_unlock(&ctx->playback_info_lock);
-    android_callbacks_update_playback_info(ctx, start_position, 0.0, 0.0f, 0);
+    android_callbacks_update_playback_info(ctx, start_position, 0.0, 0.0f, 0, 0);
     JNIEnv *env = _get_env(ctx);
     if (!env || !location) return;
     jstring jloc = (*env)->NewStringUTF(env, location);
@@ -371,7 +380,7 @@ static void _video_rate(void *cls, const float rate) {
 
 static void _video_stop(void *cls) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
-    android_callbacks_update_playback_info(ctx, 0.0, -1.0, 0.0f, 0);
+    android_callbacks_update_playback_info(ctx, 0.0, -1.0, 0.0f, 0, 0);
     JNIEnv *env = _get_env(ctx);
     if (!env) return;
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_stop);
@@ -385,6 +394,7 @@ static void _video_acquire_playback_info(void *cls, playback_info_t *info) {
     info->duration = ctx->playback_duration;
     info->rate = ctx->playback_rate;
     info->ready_to_play = ctx->playback_ready;
+    info->ended = ctx->playback_ended;
     info->playback_buffer_empty = false;
     info->playback_buffer_full = true;
     info->playback_likely_to_keep_up = true;
@@ -434,6 +444,7 @@ void android_callbacks_fill(raop_callbacks_t *cbs, android_callback_ctx_t *ctx) 
     cbs->audio_set_coverart = _audio_set_coverart;
     cbs->audio_stop_coverart_rendering = _audio_stop_coverart_rendering;
     cbs->audio_remote_control_id = _audio_remote_control_id;
+    cbs->export_dacp = _export_dacp;
     cbs->audio_set_progress = _audio_set_progress;
     cbs->audio_get_format = _audio_get_format;
     cbs->video_report_size = _video_report_size;

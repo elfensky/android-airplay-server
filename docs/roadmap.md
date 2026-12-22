@@ -106,6 +106,28 @@ Open findings of the .10 review, all rare:
 - The built-in mDNS responder leaves the old `_raop._tcp` PTR record in caches after a rename.
 - CI does not compare the first push of a new `release/**` branch with the last release.
 
+Casting from other apps, tested on 2026-12-22 with an iPhone and a Mi Box S:
+
+| App | Media | Result |
+|---|---|---|
+| Plex | Music | Works since .19: music view, next song, TV buttons |
+| Plex | Film (4K HDR10, DTS-HD) | Works: the Plex server converts it to H.264 and AAC |
+| Plexamp | Music | Works, with title and cover, also directly after a Plex song |
+| YouTube | Video | Works, also directly after music |
+| Safari | Video, with and without loop | Works: the loop restarts, and the page gets `ended` |
+| Immich | Video | Does not start, see below |
+| Immich | Photos | No AirPlay in the app, Google Cast only |
+
+Open points:
+
+- `playlistInsert` is not implemented in UxPlay: it answers with an error. Plex on an iPad stopped at a song change, with `failed to identify current_playlist` in the log. The cause is likely, not proven: it needs a capture from an iPad. Plex on an iPhone uses `/stop` and a new `/play`, which works.
+- After a change of the AirPlay target in the middle of a Plex song, the receiver waited until the next song. Seen once, cause unknown.
+- The Immich app does not start a video over AirPlay. A Mac test receiver got the AirPlay connection and then no `/play` request, so the fault is in the app or in iOS, not in this receiver. Not tested with an Apple TV.
+- If a Plex song is sent to the receiver in its last second, the Plex server closes the stream early. The app reports a connection error and ends the session. Seen once.
+- The end event of a song can be lost if the event connection is absent at that moment, or if a song starts in its last second. The receiver does not send it again. Found by code reading.
+- A video directly after a Plex song shows the old song until the video has loaded.
+- Titles and covers for Plex music: the stream address has the server and the ID of the song, so the app can ask the Plex server for them. Later enhancement, decided on 2026-12-22. It is code for one app only, and it can break when Plex changes.
+
 Other items:
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.

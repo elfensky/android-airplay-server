@@ -18,6 +18,8 @@ class DacpPlayer(
     private val snapshot: () -> Snapshot,
     private val positionMs: () -> Long,
     private val setPlaying: (Boolean) -> Unit,
+    // true: this device plays the media itself, so the sender does not get a command
+    private val playLocally: (Boolean) -> Boolean = { false },
 ) : SimpleBasePlayer(looper) {
 
     data class Snapshot(
@@ -80,6 +82,7 @@ class DacpPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playLocally(playWhenReady)) return Futures.immediateVoidFuture()
         val dacp = dacp() ?: return Futures.immediateVoidFuture()
         return Futures.transform(
             if (playWhenReady) dacp.play() else dacp.pause(),
