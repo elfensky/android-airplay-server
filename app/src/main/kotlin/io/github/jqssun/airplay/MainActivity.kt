@@ -210,8 +210,8 @@ class MainActivity : ComponentActivity() {
 
     // "When AirPlay stops": one action per ended session, though both collectors may see it
     private fun _afterSession(svc: AirPlayService, ended: Long, openedForIt: Boolean) {
-        // a new sender may have connected before this ran
-        if (ended == _handledEnd || svc.connectionCount.value > 0) return
+        // a new sender may have started before this ran
+        if (ended == _handledEnd || svc.sessionOpen) return
         when (viewModel.pref(Prefs.AFTER_SESSION).value) {
             Prefs.PREVIOUS -> if (openedForIt) moveTaskToBack(true) else return
             Prefs.HOME -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isInPip.value) _goHome() else return

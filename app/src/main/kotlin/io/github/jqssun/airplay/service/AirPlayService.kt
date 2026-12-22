@@ -109,6 +109,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private var _sessionId = 0L
     private val _sessionOpen = AtomicBoolean()
+    val sessionOpen get() = _sessionOpen.get()
     @Volatile private var _shuttingDown = false
     private val _endedSession = MutableStateFlow(0L)
     val endedSession = _endedSession.asStateFlow()
@@ -834,7 +835,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private var _audioFocus: Any? = null
 
-    /** Asks other players (Spotify, YouTube Music...) to pause while a sender is connected. */
+    /** Asks other players (Spotify, YouTube Music...) to pause, from the start of a session to its end. */
     private fun _takeAudioFocus() {
         if (!prefs[Prefs.PAUSE_OTHER_AUDIO] || _audioFocus != null) return
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
