@@ -7,7 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +29,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -534,6 +538,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 )
             }
         }
+        group(R.string.section_donate) { Donate() }
     }
 }
 
@@ -551,7 +556,7 @@ private fun _openOverlaySettings(ctx: Context) {
 }
 
 private val GROUPS = listOf(
-    R.string.section_server, R.string.section_connection, R.string.section_display, R.string.section_decode, R.string.section_developer
+    R.string.section_server, R.string.section_connection, R.string.section_display, R.string.section_decode, R.string.section_developer, R.string.section_donate
 )
 
 /** On a wide screen the groups stand on the left and one of them shows. On a phone they follow each other. */
@@ -873,6 +878,28 @@ private fun <T> SettingSegmented(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(summary)
+            }
+        }
+    )
+}
+
+/** A phone opens the link; a TV often has no browser, so a phone scans the code. */
+@Composable
+private fun Donate() {
+    val url = stringResource(R.string.donate_url)
+    val links = LocalUriHandler.current
+    ListItem(
+        modifier = Modifier
+            .dpadFocus(RectangleShape)
+            .clickable(role = Role.Button) { runCatching { links.openUri(url) } },
+        headlineContent = { Text(stringResource(R.string.donate_title)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.donate_desc))
+                Spacer(Modifier.height(16.dp))
+                Image(painterResource(R.drawable.qr_donate), contentDescription = stringResource(R.string.donate_qr))
+                Spacer(Modifier.height(8.dp))
+                Text(url.removePrefix("https://"))
             }
         }
     )

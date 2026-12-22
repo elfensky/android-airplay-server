@@ -2,6 +2,8 @@
 
 > [!NOTE]
 > **This is a fork.** It adds open upstream pull requests that are not merged yet, with review fixes. Package ID `ren.lav.airplay`: it installs beside the upstream app. What it contains and its known limits: [FORK.md](FORK.md). Download: [latest release](https://github.com/elfensky/android-airplay-server/releases/latest).
+>
+> The app is free, and all features stay free. If you like this fork, you can [support it on Ko-fi](https://ko-fi.com/elfensky).
 
 [![Stars](https://img.shields.io/github/stars/jqssun/android-airplay-server)](https://github.com/jqssun/android-airplay-server)
 [![GitHub](https://img.shields.io/github/downloads/jqssun/android-airplay-server/total?label=GitHub&logo=GitHub)](https://github.com/jqssun/android-airplay-server/releases)
