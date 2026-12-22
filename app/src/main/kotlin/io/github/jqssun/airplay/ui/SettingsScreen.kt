@@ -583,8 +583,8 @@ private fun SettingsLayout(
     val focus = remember { GROUPS.associateWith { FocusRequester() } }
     val tv = isTv()
     LaunchedEffect(Unit) { if (tv) focus.getValue(selected).requestFocusUntilLanded(attempts = 20) { inRail } }
-    // with a remote, Back goes to the groups first
-    BackHandler(enabled = tv && !inRail) { focus.getValue(selected).requestFocus() }
+    // with a remote, Back goes to the groups first; after a touch no group can take the focus
+    BackHandler(enabled = tv && !inRail) { if (!focus.getValue(selected).requestFocus() && !inRail) onBack() }
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -666,14 +666,14 @@ private fun SettingResolution(
                             onValueChange(key)
                         },
                         label = { Text(label) },
-                        modifier = Modifier.dpadFocus()
+                        modifier = Modifier.dpadFocus(CircleShape)
                     )
                     presets.forEach { (key, label) -> presetChip(key, label) }
                     SettingChip(
                         selected = !isPreset || editing,
                         onClick = { editing = true },
                         label = { Text(stringResource(R.string.chip_custom)) },
-                        modifier = Modifier.dpadFocus()
+                        modifier = Modifier.dpadFocus(CircleShape)
                     )
                     devicePresets.forEach { (key, label) -> presetChip(key, label) }
                 }
@@ -781,7 +781,7 @@ private fun SettingChipField(
                         selected = !isPreset || editing,
                         onClick = { editing = true },
                         label = { Text(stringResource(R.string.chip_custom)) },
-                        modifier = Modifier.dpadFocus()
+                        modifier = Modifier.dpadFocus(CircleShape)
                     )
                 }
                 if (editing || !isPreset) {
@@ -823,7 +823,7 @@ private fun ChipRow(
                 selected = value == key,
                 onClick = { onSelect(key) },
                 label = { Text(label) },
-                modifier = Modifier.dpadFocus()
+                modifier = Modifier.dpadFocus(CircleShape)
             )
         }
         trailing()
@@ -955,5 +955,6 @@ private fun SettingChip(selected: Boolean, onClick: () -> Unit, label: @Composab
     selected = selected, onClick = onClick, label = label, modifier = modifier, shape = CircleShape,
     colors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-    )
+    ),
+    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = MaterialTheme.colorScheme.outline)
 )

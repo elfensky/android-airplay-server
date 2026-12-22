@@ -32,7 +32,7 @@ private val Light = lightColorScheme(
     primary = FIELD, onPrimary = Color.White,
     primaryContainer = Color(0xFFB9D1CC), onPrimaryContainer = INK,
     secondary = FIELD, onSecondary = Color.White,
-    secondaryContainer = Color(0xFFB9D1CC), onSecondaryContainer = INK,
+    secondaryContainer = Color(0xFF9DBFB8), onSecondaryContainer = INK,
     tertiary = FIELD, onTertiary = Color.White,
     background = PAPER, onBackground = INK,
     surface = PAPER, onSurface = INK,
