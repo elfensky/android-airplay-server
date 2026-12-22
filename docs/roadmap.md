@@ -69,6 +69,21 @@ Open findings of the .11 and .12 tests, all older than these versions:
 - A video start clears the song title only if the app was in audio mode.
 - No automated test covers the time until an old cover goes away, or the change from music to video and from mirroring to music.
 
+## Google Play for TVs
+
+Goal: people with a Google TV or Android TV install the app from Google Play, without a computer. No Google rule against AirPlay receivers was found on 2026-12-22, and [another fork](https://play.google.com/store/apps/details?id=com.airback) is already there for TVs.
+
+- [ ] Ask upstream first to offer its Google Play app on TVs ([#65](https://github.com/jqssun/android-airplay-server/issues/65)). That is the smallest solution, but it does not bring the fixes of this fork.
+- [ ] If upstream does not do that, publish this fork. Before that:
+  - [ ] Remove the video download from the Play version. Google [lists it as a violation](https://support.google.com/googleplay/android-developer/answer/9888072) when a streaming app saves copyrighted content without permission.
+  - [ ] Choose an own name and icon. AirPlay is a trademark of Apple: write only "works with AirPlay".
+  - [ ] Show in the listing what is different: the TV music view and the fixes. Google [rejects apps](https://support.google.com/googleplay/android-developer/answer/9899034) that only repeat another app.
+  - [ ] Name the GPL licence, the source and the original authors in the listing.
+  - [ ] Check the TV quality review, the forms for the foreground service and for "Display over other apps", and the [test rule](https://support.google.com/googleplay/android-developer/answer/14151465): 12 testers for 14 days for a personal account made after 2023-11-13.
+  - [ ] Decide the package ID and the signing key. Google Play signs with a key that it holds, unless the own key is uploaded. With another key, a Play version cannot update an installed GitHub version.
+
+Known risk: UxPlay calls the legal status of its FairPlay library unclear. A complaint can remove the app from Google Play.
+
 ## Later, not selected
 
 Open findings of the .10 review, all rare:
