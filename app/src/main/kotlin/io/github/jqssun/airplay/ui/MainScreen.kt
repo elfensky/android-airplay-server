@@ -540,7 +540,8 @@ fun MainScreen(
             player = viewModel.dacpPlayer,
             onScanBegin = viewModel::audioScanBegin,
             onScanEnd = viewModel::audioScanEnd,
-            onExit = { musicFullscreen = false }
+            onExit = { musicFullscreen = false },
+            coverSide = viewModel.pref(Prefs.COVER_SIDE).collectAsState().value
         )
     } else if (fullscreen) {
         BackHandler { fullscreen = false }

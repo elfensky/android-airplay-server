@@ -45,6 +45,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val resolution by viewModel.pref(Prefs.RESOLUTION).collectAsState()
     val idlePreview by viewModel.pref(Prefs.IDLE_PREVIEW).collectAsState()
     val autoFullscreen by viewModel.pref(Prefs.AUTO_FULLSCREEN).collectAsState()
+    val coverSide by viewModel.pref(Prefs.COVER_SIDE).collectAsState()
     val keepScreenOn by viewModel.pref(Prefs.KEEP_SCREEN_ON).collectAsState()
     val advertiseVideo by viewModel.pref(Prefs.ADVERTISE_VIDEO).collectAsState()
     val advertiseMirroring by viewModel.pref(Prefs.ADVERTISE_MIRRORING).collectAsState()
@@ -221,6 +222,20 @@ fun SettingsScreen(viewModel: MainViewModel) {
             checked = autoFullscreen,
             onCheckedChange = { viewModel.set(Prefs.AUTO_FULLSCREEN, it) }
         )
+
+        if (isTv()) {
+            SettingChips(
+                title = stringResource(R.string.setting_cover_side),
+                description = stringResource(R.string.setting_cover_side_desc),
+                value = coverSide,
+                options = listOf(
+                    Prefs.LEFT to stringResource(R.string.chip_left),
+                    Prefs.RIGHT to stringResource(R.string.chip_right),
+                    Prefs.SWAP to stringResource(R.string.chip_swap),
+                ),
+                onValueChange = { viewModel.set(Prefs.COVER_SIDE, it) }
+            )
+        }
 
         SettingResolution(
             value = resolution,

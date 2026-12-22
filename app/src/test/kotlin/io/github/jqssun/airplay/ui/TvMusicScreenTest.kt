@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
+import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.audio.DacpPlayer
 import io.github.jqssun.airplay.audio.TrackInfo
 import org.junit.Assert.assertEquals
@@ -49,6 +50,7 @@ class TvMusicScreenTest {
     }
     private var track by mutableStateOf(TrackInfo("Paper Lanterns", "Ilse Marlowe", "Quarter Turns", coverArt = cover))
     private var exits = 0
+    private var side = Prefs.SWAP
     private val player = DacpPlayer(
         Looper.getMainLooper(), { playerCalls++; null },
         { DacpPlayer.Snapshot(track, null, durationMs = 234_000, playing = true, active = true) },
@@ -70,7 +72,7 @@ class TvMusicScreenTest {
     private fun start(fontScale: Float = 1f) {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                TvMusicScreen(track, player, {}, {}, { exits++ })
+                TvMusicScreen(track, player, {}, {}, { exits++ }, side)
             }
         }
         idle(2_000)
@@ -114,6 +116,16 @@ class TvMusicScreenTest {
         assertEquals(listOf("left", "right"), listOf(first.coverSide(), second.coverSide()))
         // edge to edge: the lower colour of the cover reaches the last line
         assertEquals(cover.getPixel(0, 599), first.getPixel(20, first.height - 2))
+    }
+
+    @Test
+    fun `with a fixed side the cover stays there for the next track`() {
+        side = Prefs.RIGHT
+        start()
+        val first = picture("right").coverSide()
+        track = track.copy(title = "Above the Fog Line")
+        idle(3_000)
+        assertEquals(listOf("right", "right"), listOf(first, picture("right-next").coverSide()))
     }
 
     @Test

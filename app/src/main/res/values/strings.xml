@@ -108,6 +108,11 @@
     <string name="setting_idle_preview_desc">Show video surface while waiting for a connection</string>
     <string name="setting_auto_fullscreen">Enter fullscreen automatically</string>
     <string name="setting_auto_fullscreen_desc">Enter fullscreen when a sender mirrors its screen, or plays music on a TV</string>
+    <string name="setting_cover_side">Album cover side</string>
+    <string name="setting_cover_side_desc">Side of the cover on the music screen. Swap changes it with each track and every 10 minutes, to protect an OLED TV against burn-in.</string>
+    <string name="chip_left">Left</string>
+    <string name="chip_right">Right</string>
+    <string name="chip_swap">Swap</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_desc">System follows the device dark mode setting</string>
     <string name="setting_keep_screen_on">Keep screen on</string>
