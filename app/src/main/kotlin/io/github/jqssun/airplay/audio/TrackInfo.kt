@@ -11,9 +11,10 @@ data class TrackInfo(
     val durationMs: Long = 0,
     val coverArt: Bitmap? = null,
 ) {
-    /** False when the current cover cannot be right for [other]. */
+    /** False when the current cover cannot be right for [other]. YouTube Music sends the album up to 1 s after the cover. */
     fun sharesCoverWith(other: TrackInfo): Boolean =
-        album == other.album && (album.isNotEmpty() || title == other.title)
+        if (title == other.title) album == other.album || album.isEmpty() || other.album.isEmpty()
+        else album.isNotEmpty() && album == other.album
 
     companion object {
         // the height of a 4K screen

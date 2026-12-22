@@ -56,7 +56,16 @@ Built in .10, each tested on the Mi Box S except where a line says otherwise.
 ## TV music screen
 
 - [x] Full-screen music view for TVs ([design](tv-music-screen.md)), version .11.
-- [ ] Test on a TV box: the list is in the design. Read the cover size from the log.
+- [x] Test on a TV box. The review and the test of .11 found faults, so .11 is not released. Version .12 corrects them and adds the setting "Album cover side".
+
+Open findings of the .11 and .12 tests, none new in these versions except the first:
+
+- Picture-in-picture during music shows a black window.
+- On a TV, the text of the normal screen is hard to read over the cover.
+- On Android 8 and 9, the system does not start the receiver again after a crash of the app. The receiver stays off the network until the app opens or the device restarts.
+- A request can have a body of any size (UxPlay `http_request.c`), so a sender on the network can fill the memory.
+- `raop_rtp_set_coverart` in UxPlay loses the memory of a cover that is replaced before the app reads it.
+- No automated test covers the time until an old cover goes away, or the change from music to video and from mirroring to music.
 
 ## Later, not selected
 

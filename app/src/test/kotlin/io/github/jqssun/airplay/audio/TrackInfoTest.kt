@@ -18,4 +18,16 @@ class TrackInfoTest {
             )
         )
     }
+
+    @Test
+    fun `an album that arrives after the cover does not make a new track`() {
+        val early = TrackInfo(title = "Two")
+        assertEquals(
+            listOf(true, false),
+            listOf(
+                early.sharesCoverWith(TrackInfo(title = "Two", album = "Second")),
+                TrackInfo(title = "One", album = "First").sharesCoverWith(early),
+            )
+        )
+    }
 }

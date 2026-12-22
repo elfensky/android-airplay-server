@@ -127,7 +127,7 @@ fun TvMusicScreen(
     var shown by remember { mutableStateOf(Shown(track, coverOnRight(coverSide, 0, 0))) }
     var trackNumber by remember { mutableIntStateOf(0) }
     var trackSince by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(track) {
+    LaunchedEffect(track, coverSide) {
         if (track !== shown.track) delay(TRACK_SETTLE_MS)
         if (track.title != shown.track.title || track.artist != shown.track.artist || track.album != shown.track.album) {
             trackNumber++

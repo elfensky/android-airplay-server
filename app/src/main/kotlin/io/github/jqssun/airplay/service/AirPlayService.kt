@@ -927,7 +927,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         if (info.durationMs > 0) _durationMs.value = info.durationMs
         _updateMediaMetadata()
         _refreshDacpPlayer()
-        log("Track: ${info.artist} - ${info.title}")
+        log("Track: ${info.artist} - ${info.title} (${info.album})")
     }
 
     private val _dropOldCover = Runnable {

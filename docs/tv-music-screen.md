@@ -1,6 +1,6 @@
 # TV music screen: design
 
-State: built in 0.0.36-elfensky.11 (2026-12-22). Not yet tested on a TV box.
+State: built in 0.0.36-elfensky.11, corrected in .12. Tested on a Mi Box S (Android 9) with a 1080p TV on 2026-12-22.
 
 ## Goal
 
@@ -31,7 +31,7 @@ Two cases need care:
 - Title, artist, album and a thin progress line stay inside the safe area (48 dp and 27 dp).
 - A long title gets smaller text and up to 6 lines. No text moves.
 - Without a cover, the text uses three quarters of the width in a large size.
-- An old cover goes away when the album changes and no new cover comes within 3 seconds.
+- An old cover goes away when the album changes and no new cover comes within 3 seconds. YouTube Music sends a new track without its album, then the cover, then the album up to 1 second later. So an album that arrives late does not count as a change.
 
 ## Behaviour
 
@@ -52,4 +52,7 @@ Two cases need care:
 ## Tests
 
 - Unit tests: which screen shows for each state, the text contrast for light and dark covers, the side swap, the keys and Back. `TvMusicScreenTest` also writes pictures of the screen to `app/build/tv-music/`.
-- Open, on the box: music, then mirroring, then video in one session; a track without a cover; a long title; Back; a TV that cuts the picture edge.
+- Passed on the box: all states of the layout, long titles, no cover, unreadable and very large covers, the keys and Back, the three cover sides, a side change after 10 minutes, and changes between music, mirroring and video. The TV did not cut the picture edge.
+- Memory: flat in 20 minutes of music, and after 240 track changes with covers. 30 reconnects did not stop the app.
+- Real covers from YouTube Music are 544x544.
+- Not tested: a TV that cuts the picture edge, a 4K interface, other Android versions.
