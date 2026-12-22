@@ -82,6 +82,7 @@
     <string name="section_display">Display</string>
     <string name="section_decode">Playback</string>
     <string name="section_developer">Developer</string>
+    <string name="section_report">Report bugs</string>
     <string name="section_donate">Donate</string>
 
     <!-- Settings: Server -->
@@ -226,6 +227,14 @@
     <string name="setting_benchmark_log_desc">Log stream stats to logcat: codec, FPS, bitrate, jitter, frames, drops</string>
 
     <!-- Settings: Donate -->
+    <string name="report_title">Something does not work?</string>
+    <string name="report_desc">Tell us what you did and what happened, on GitHub or by mail. The log helps: Developer, Logs, Export.</string>
+    <string name="report_scan">Scan one of the codes with your phone.</string>
+    <string name="report_github">GitHub issues</string>
+    <string name="report_qr_issues">QR code for the GitHub issues page</string>
+    <string name="report_qr_mail">QR code for a mail to support</string>
+    <string name="report_url" translatable="false">https://github.com/elfensky/android-airplay-server/issues</string>
+    <string name="report_mail" translatable="false">support@drunik.be</string>
     <string name="donate_title">Support this fork</string>
     <string name="donate_desc">The app is free, and all features stay free. If you like it, you can give a small amount on Ko-fi.</string>
     <string name="donate_scan">Scan the code with your phone.</string>

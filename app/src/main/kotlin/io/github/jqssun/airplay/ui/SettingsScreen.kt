@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -561,6 +562,7 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 )
             }
         }
+        group(R.string.section_report) { ReportBugs() }
         group(R.string.section_donate) { Donate() }
     }
 }
@@ -579,7 +581,7 @@ private fun _openOverlaySettings(ctx: Context) {
 }
 
 private val GROUPS = listOf(
-    R.string.section_server, R.string.section_connection, R.string.section_display, R.string.section_decode, R.string.section_developer, R.string.section_donate
+    R.string.section_server, R.string.section_connection, R.string.section_display, R.string.section_decode, R.string.section_developer, R.string.section_report, R.string.section_donate
 )
 
 /** On a wide screen the groups stand on the left and one of them shows. On a phone they follow each other. */
@@ -978,6 +980,46 @@ private fun <T> SettingSegmented(
             }
         }
     )
+}
+
+/** As in [Donate], a TV shows codes for a phone and a phone opens the links. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReportBugs() {
+    val url = stringResource(R.string.report_url)
+    val mail = stringResource(R.string.report_mail)
+    val links = LocalUriHandler.current
+    val openIssues = { runCatching { links.openUri(url) }; Unit }
+    val openMail = { runCatching { links.openUri("mailto:$mail") }; Unit }
+    val tv = isTv()
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.report_title)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.report_desc))
+                if (tv) Text(stringResource(R.string.report_scan))
+                Spacer(Modifier.height(16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tv) {
+                        ReportCode(R.drawable.qr_issues, stringResource(R.string.report_qr_issues), stringResource(R.string.report_github), openIssues)
+                        ReportCode(R.drawable.qr_mail, stringResource(R.string.report_qr_mail), mail, openMail)
+                    } else {
+                        Button(openIssues, Modifier.dpadFocus(CircleShape)) { Text(stringResource(R.string.report_github)) }
+                        OutlinedButton(openMail, Modifier.dpadFocus(CircleShape)) { Text(mail) }
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ReportCode(@DrawableRes code: Int, description: String, label: String, onClick: () -> Unit) = Column(
+    Modifier.dpadFocus().clickable(role = Role.Button, onClick = onClick).padding(8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
+) {
+    Image(painterResource(code), contentDescription = description)
+    Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
 }
 
 /** A phone opens the link; a TV often has no browser, so a phone scans the code. */
