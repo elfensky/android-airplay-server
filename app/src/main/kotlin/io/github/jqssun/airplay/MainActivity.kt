@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // auto-enter pre-declared in pip params
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && _pipSupported) {
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     combine(
@@ -255,8 +255,14 @@ class MainActivity : ComponentActivity() {
         _refreshForeground()
     }
 
+    // some TV boxes lack the feature, and Android throws on PiP calls there
+    private val _pipSupported by lazy {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
     fun enterPip() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !_pipSupported) return
         enterPictureInPictureMode(_pipParams())
     }
 
