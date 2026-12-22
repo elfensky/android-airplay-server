@@ -88,6 +88,9 @@ internal fun coverColor(pixels: IntArray): Color {
     return c
 }
 
+/** Length of a title in Latin letters: a Chinese, Japanese or Korean character is about twice as wide. */
+internal fun titleWidth(title: String): Int = title.length + title.count { it.code >= 0x2E80 }
+
 private fun Bitmap.coverColor(): Color {
     val small = Bitmap.createScaledBitmap(this, COLOR_SAMPLE_PX, COLOR_SAMPLE_PX, true)
     val pixels = IntArray(COLOR_SAMPLE_PX * COLOR_SAMPLE_PX)
@@ -185,7 +188,7 @@ fun TvMusicScreen(
             .focusable()
             .pointerInput(Unit) { detectTapGestures { controlsTick++; controlsVisible = true } }
     ) {
-        val textWidth = if (shown.track.coverArt == null) maxWidth else maxWidth - maxHeight
+        val textWidth = if (shown.track.coverArt == null) maxWidth * (1 - NO_COVER_SPACE) else maxWidth - maxHeight
         Crossfade(shown, animationSpec = tween(FADE_MS), label = "track") { s ->
             Row(Modifier.fillMaxSize()) {
                 if (!s.coverRight) Cover(s.track.coverArt)
@@ -196,7 +199,7 @@ fun TvMusicScreen(
         AnimatedVisibility(
             controlsVisible,
             modifier = Modifier
-                .align(if (shown.coverRight || shown.track.coverArt == null) Alignment.BottomStart else Alignment.BottomEnd)
+                .align(if (shown.coverRight) Alignment.BottomStart else Alignment.BottomEnd)
                 .width(textWidth),
             enter = fadeIn(), exit = fadeOut()
         ) {
@@ -242,15 +245,16 @@ private fun Player?.progress() = Progress(
 
 // 48 dp to the edge of the TV (overscan-safe), 36 dp to the cover
 private fun Shown.textPadding() = PaddingValues(
-    start = if (coverRight || track.coverArt == null) 48.dp else 36.dp,
-    end = if (coverRight && track.coverArt != null) 36.dp else 48.dp,
+    start = if (coverRight) 48.dp else 36.dp,
+    end = if (coverRight) 36.dp else 48.dp,
     top = 48.dp,
     bottom = 48.dp,
 )
 
 @Composable
 private fun Cover(art: Bitmap?) {
-    if (art == null) return
+    // empty space instead, so the text still changes sides (burn-in)
+    if (art == null) return Spacer(Modifier.fillMaxWidth(NO_COVER_SPACE))
     Image(
         bitmap = remember(art) { art.asImageBitmap() },
         contentDescription = stringResource(R.string.cd_cover_art),
@@ -265,9 +269,9 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
     val title = track.title.ifEmpty { stringResource(R.string.unknown_track) }
     // shortcut: size by title length, not by measured text; measure it if a title is ever cut on a real TV
     val (titleSize, titleLines) = when {
-        track.coverArt == null -> (if (title.length <= 60) 72 else 44) to 3
-        title.length <= 24 -> 44 to 3
-        title.length <= 48 -> 36 to 4
+        track.coverArt == null -> if (titleWidth(title) <= 48) 64 to 3 else 44 to 4
+        titleWidth(title) <= 24 -> 44 to 3
+        titleWidth(title) <= 48 -> 36 to 4
         else -> 28 to 6
     }
     val controlsHeight by animateDpAsState(if (controlsVisible) 76.dp else 0.dp, label = "controls")
@@ -276,6 +280,8 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
             title,
             color = Color.White, fontSize = titleSize.sp, lineHeight = (titleSize * 1.12f).sp, fontWeight = FontWeight.Bold,
             maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+            // with large system text, the title loses a line before the progress line loses its place
+            modifier = Modifier.weight(1f, fill = false),
             style = androidx.compose.ui.text.TextStyle(lineBreak = LineBreak.Heading)
         )
         if (track.artist.isNotEmpty()) {
@@ -295,7 +301,7 @@ private fun TrackText(s: Shown, progress: Progress, controlsVisible: Boolean, mo
             )
         }
         Spacer(Modifier.height(24.dp + controlsHeight))
-        Column(Modifier.height(PROGRESS_HEIGHT)) {
+        Column(Modifier.height(PROGRESS_HEIGHT).wrapContentHeight(Alignment.Top, unbounded = true)) {
             if (progress.durationMs > 0) {
                 val fraction = (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
@@ -371,6 +377,7 @@ private val PROGRESS_HEIGHT = 28.dp
 // white text then has a contrast of 7:1, and the paler album line stays above 4.5:1
 private const val MAX_LUMINANCE = 0.10f
 private const val COLOR_SAMPLE_PX = 56
+private const val NO_COVER_SPACE = 0.25f
 private const val SIDE_SWAP_MS = 10 * 60_000L
 private const val TRACK_SETTLE_MS = 400L
 private const val CONTROLS_HIDE_MS = 5_000L

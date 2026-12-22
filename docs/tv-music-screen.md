@@ -30,7 +30,7 @@ Two cases need care:
 - The colour comes from a 56 px copy of the cover. It is made darker until white text has a contrast of at least 4.5:1.
 - Title, artist, album and a thin progress line stay inside the safe area (48 dp and 27 dp).
 - A long title gets smaller text and up to 6 lines. No text moves.
-- Without a cover, the text uses the full width in a large size.
+- Without a cover, the text uses three quarters of the width in a large size.
 - An old cover goes away when the album changes and no new cover comes within 3 seconds.
 
 ## Behaviour
@@ -38,7 +38,9 @@ Two cases need care:
 - The screen opens by itself when music starts, on a TV only. The setting "auto full screen" controls it, as for mirroring.
 - Any remote key, except the volume keys and Back, shows the controls: rewind, previous, play or pause, next, fast forward, and the times. They go away after 5 seconds while music plays, and stay during a pause.
 - Back hides the controls. A second Back opens the normal screen, which keeps the volume sliders. A button there opens the music screen again.
-- Cover and text swap sides with each track, and every 10 minutes in a long track. This protects OLED screens.
+- Cover and text swap sides with each track, and every 10 minutes in a long track. Text without a cover moves too. This protects OLED screens.
+- An AirPlay video ends the music state: the song before the video does not come back after it.
+- A cover larger than 2160 px gets smaller. Android stops an app that draws a very large picture.
 - The log gets one line with the pixel size of each cover.
 
 ## Approaches

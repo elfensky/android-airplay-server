@@ -125,6 +125,8 @@ fun MainScreen(
     var prevMirroringActive by remember { mutableStateOf(false) }
     LaunchedEffect(mirroringActive, audioOnly, videoPlaybackActive, pin) {
         val justStarted = !prevMirroringActive && mirroringActive
+        // a sender that stops mirroring can stay connected: do not leave its black screen
+        if (prevMirroringActive && !mirroringActive) fullscreen = false
         prevMirroringActive = mirroringActive
         if (justStarted && !audioOnly && !videoPlaybackActive && autoFullscreen && pin == null) {
             fullscreen = true

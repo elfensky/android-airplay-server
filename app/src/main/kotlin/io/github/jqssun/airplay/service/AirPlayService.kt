@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Binder
 import android.os.Build
@@ -66,6 +65,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class VideoPlaybackInfo(
@@ -687,6 +688,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _videoPlaybackAspect.value = 16f / 9f
         _videoPlaybackSize.value = null
         _videoTitle.value = ""
+        // the song before the video must not come back after it; music that resumes announces itself again
+        _setAudioOnly(false)
         _videoPlaybackActive.value = true
         airPlayVideoPlayer.play(location, startPositionSeconds)
         // claim media-button routing for keys that arrive as media-session events
@@ -913,13 +916,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     override fun onMetadata(data: ByteArray) {
         val map = DmapParser.parse(data)
-        val previous = _trackInfo.value
-        val info = TrackInfo.fromDmap(map, previous.coverArt)
-        _trackInfo.value = info
+        val previous = _trackInfo.getAndUpdate { TrackInfo.fromDmap(map, it.coverArt) }
+        val info = _trackInfo.value
         _mainHandler.removeCallbacks(_dropOldCover)
         // a sender sends no message for "no cover", and the cover can come just before or after the track
         if (info.coverArt != null && !previous.sharesCoverWith(info) &&
-            SystemClock.elapsedRealtime() - _coverArtAt > COVER_WAIT_MS) {
+            SystemClock.elapsedRealtime() - _coverArtAt > COVER_BEFORE_TRACK_MS) {
             _mainHandler.postDelayed(_dropOldCover, COVER_WAIT_MS)
         }
         if (info.durationMs > 0) _durationMs.value = info.durationMs
@@ -930,19 +932,20 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private val _dropOldCover = Runnable {
         _coverArtBytes = null
-        _trackInfo.value = _trackInfo.value.copy(coverArt = null)
+        _trackInfo.update { it.copy(coverArt = null) }
         _updateMediaMetadata()
         _refreshDacpPlayer()
     }
 
     override fun onCoverArt(data: ByteArray) {
+        val known = data.contentEquals(_coverArtBytes)
+        val bmp = if (known) null else TrackInfo.decodeCover(data) ?: return
         _coverArtAt = SystemClock.elapsedRealtime()
         _mainHandler.removeCallbacks(_dropOldCover)
-        if (data.contentEquals(_coverArtBytes)) return
-        val bmp = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return
+        if (bmp == null) return
         log("Cover: ${bmp.width}x${bmp.height}, ${data.size / 1024} KB")
         _coverArtBytes = data
-        _trackInfo.value = _trackInfo.value.copy(coverArt = bmp)
+        _trackInfo.update { it.copy(coverArt = bmp) }
         _updateMediaMetadata()
         _refreshDacpPlayer()
     }
@@ -1022,7 +1025,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _positionMs.value = 0
             _durationMs.value = 0
             _updateMediaNotification()
-            log("Mirror mode")
+            log("Audio mode ended")
         }
     }
 
@@ -1324,6 +1327,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         private const val PAUSE_REPORT_MS = 2_000L
         // a real cover comes well within this time of its track
         private const val COVER_WAIT_MS = 3_000L
+        // measured on iPadOS: 0.14 s; longer keeps the cover of a track that was skipped at once
+        private const val COVER_BEFORE_TRACK_MS = 1_000L
         private const val AUDIO_CONFIG_DEBOUNCE_MS = 500L
         private const val SERVER_RESTART_DEBOUNCE_MS = 500L
 
