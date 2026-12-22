@@ -50,6 +50,8 @@ jobs:
             found=$(git ls-remote origin "$base")
             # no tag yet: compare with the branch before this push
             [ -n "$found" ] || base=$BEFORE
+            # the first push of a branch has only zeros here: nothing to compare with
+            [ -n "${base//0/}" ] || exit 0
           fi
           git fetch --no-tags --depth=1 --no-recurse-submodules origin "$base"
           scripts/check-version-raise.sh FETCH_HEAD
@@ -138,6 +140,8 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::start this workflow on a version tag: --ref v<version>"; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: The tag is the version of its commit
         run: |

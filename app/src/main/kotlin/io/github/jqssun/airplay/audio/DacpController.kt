@@ -37,7 +37,13 @@ class DacpController(ctx: Context) {
 
     fun update(dacpId: String, activeRemote: String) {
         // the RTSP header drops leading zeros, the sender's mDNS name keeps them
-        this.dacpId = if (dacpId.isEmpty()) "" else dacpId.padStart(16, '0')
+        val id = if (dacpId.isEmpty()) "" else dacpId.padStart(16, '0')
+        if (id != this.dacpId) {
+            // another sender: the old address must not get its commands
+            host = ""
+            port = 0
+        }
+        this.dacpId = id
         this.activeRemote = activeRemote
         attempt = 0
         _resolve()
@@ -123,7 +129,8 @@ class DacpController(ctx: Context) {
 
     private fun _resolve() {
         if (dacpId.isEmpty()) return
-        val serviceName = "iTunes_Ctrl_$dacpId"
+        val id = dacpId
+        val serviceName = "iTunes_Ctrl_$id"
         val info = NsdServiceInfo().apply {
             serviceType = "_dacp._tcp"
             this.serviceName = serviceName
@@ -137,6 +144,7 @@ class DacpController(ctx: Context) {
                     if (code == NsdManager.FAILURE_ALREADY_ACTIVE) main.post { _retry(gen) }
                 }
                 override fun onServiceResolved(si: NsdServiceInfo) {
+                    if (id != dacpId) return // late answer for an earlier sender
                     host = si.host.hostAddress ?: return
                     port = si.port
                     Log.i(TAG, "DACP resolved: $host:$port")
