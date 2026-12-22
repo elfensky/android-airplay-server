@@ -119,6 +119,19 @@ class TvMusicScreenTest {
     }
 
     @Test
+    fun `an album that arrives after the title does not change the side again`() {
+        start()
+        val text = rule.onNodeWithText("Paper Lanterns").getBoundsInRoot().left
+        track = track.copy(title = "Second", album = "")
+        idle(2_000)
+        val moved = rule.onNodeWithText("Second").getBoundsInRoot().left
+        track = track.copy(album = "Late")
+        idle(2_000)
+        assertTrue("$text $moved", text != moved)
+        assertEquals(moved, rule.onNodeWithText("Second").getBoundsInRoot().left)
+    }
+
+    @Test
     fun `with a fixed side the cover stays there for the next track`() {
         side = Prefs.RIGHT
         start()
