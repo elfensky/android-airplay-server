@@ -41,7 +41,7 @@ AirPlay music continues in the background. So a TV with Google Cast can show pic
 1. Play the music with AirPlay to this receiver, for example from Plexamp on an iPad.
 2. Cast the photos with Google Cast to the same TV, for example from Immich on a phone.
 
-The music comes from this app, the pictures come from the Google Cast app of the TV. The setting "Run in background" must be on. Seen on a Mi Box S with Plexamp and Immich. A video over Google Cast can stop the music, because both use the sound output. That case is not tested.
+The music comes from this app, the pictures come from the Google Cast app of the TV. The setting "Run in background" must be on. Seen on a Mi Box S with Plexamp and Immich. Videos in Immich also need Google Cast: over AirPlay the Immich app stays on its loading symbol. A video over Google Cast can stop the music, because both use the sound output. That case is not tested.
 
 ## Compatibility
 

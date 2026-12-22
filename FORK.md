@@ -69,6 +69,7 @@ Features:
 ## Known limits
 
 - Plex usually converts its music and then sends no title and no cover, so the music view shows "Unknown".
+- The Immich app on an iPhone does not send its videos over AirPlay: it stays on the loading symbol and sends no request to the receiver. Use Google Cast in Immich.
 - Plex on an iPad can stop at a song change: the sender adds the next song with `playlistInsert`, which UxPlay does not support ([docs/roadmap.md](docs/roadmap.md)).
 - The remote-control lookup (#108) accepts any answer on the local network. A hostile device on the same network could pause or skip the sender's playback.
 - On Android 6, the Let's Encrypt roots of #112 do not apply. Android reads that configuration only from Android 7.
