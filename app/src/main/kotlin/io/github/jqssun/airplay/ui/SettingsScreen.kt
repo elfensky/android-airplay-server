@@ -6,16 +6,23 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +43,7 @@ import androidx.compose.ui.res.stringResource
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(viewModel: MainViewModel) {
+fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val serverName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
     val h265 by viewModel.pref(Prefs.H265).collectAsState()
     val enforceSdr by viewModel.pref(Prefs.ENFORCE_SDR).collectAsState()
@@ -89,452 +96,443 @@ fun SettingsScreen(viewModel: MainViewModel) {
         Prefs.OFF to stringResource(R.string.chip_off),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp)
-    ) {
-        SectionHeader(stringResource(R.string.section_server))
-
-        SettingTextField(
-            label = stringResource(R.string.setting_server_name),
-            value = serverName,
-            onCommit = { viewModel.set(Prefs.SERVER_NAME, it) }
-        )
-
-        SettingTextField(
-            label = stringResource(R.string.setting_server_port),
-            value = serverPort.toString(),
-            onCommit = { viewModel.set(Prefs.SERVER_PORT, it.toInt()) },
-            range = Prefs.SERVER_PORT.range
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_boot_auto_start),
-            description = stringResource(R.string.setting_boot_auto_start_desc),
-            checked = bootAutoStart,
-            onCheckedChange = { viewModel.set(Prefs.BOOT_AUTO_START, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_run_in_background),
-            description = stringResource(R.string.setting_run_in_background_desc),
-            checked = runInBackground,
-            onCheckedChange = { viewModel.set(Prefs.RUN_IN_BACKGROUND, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_pause_other_audio),
-            description = stringResource(R.string.setting_pause_other_audio_desc),
-            checked = pauseOtherAudio,
-            onCheckedChange = { viewModel.set(Prefs.PAUSE_OTHER_AUDIO, it) }
-        )
-
-        SectionHeader(stringResource(R.string.section_connection))
-
-        SettingSegmented(
-            title = stringResource(R.string.setting_discovery),
-            summary = stringResource(if (usbOnly) R.string.setting_discovery_usb_desc else R.string.setting_discovery_all_desc),
-            value = usbOnly,
-            options = listOf(
-                false to stringResource(R.string.chip_all_networks),
-                true to stringResource(R.string.chip_usb_only),
-            ),
-            onValueChange = { viewModel.set(Prefs.USB_ONLY, it) }
-        )
-
-        if (!usbOnly) {
-            SettingSwitch(
-                title = stringResource(R.string.setting_own_mdns),
-                description = stringResource(R.string.setting_own_mdns_desc),
-                checked = ownMdns,
-                onCheckedChange = { viewModel.set(Prefs.OWN_MDNS, it) }
+    SettingsLayout(onBack) { group ->
+        group(R.string.section_server) {
+            SettingTextField(
+                label = stringResource(R.string.setting_server_name),
+                value = serverName,
+                onCommit = { viewModel.set(Prefs.SERVER_NAME, it) }
             )
-        }
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_require_pin),
-            description = stringResource(R.string.setting_require_pin_desc),
-            checked = requirePin,
-            onCheckedChange = { viewModel.set(Prefs.REQUIRE_PIN, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_allow_new_conn),
-            description = stringResource(R.string.setting_allow_new_conn_desc),
-            checked = allowNewConn,
-            onCheckedChange = { viewModel.set(Prefs.ALLOW_NEW_CONN, it) }
-        )
-
-        val ctx = LocalContext.current
-        val lifecycleOwner = LocalLifecycleOwner.current
-        var hasOverlayPermission by remember { mutableStateOf(canAutoLaunch(ctx)) }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) hasOverlayPermission = canAutoLaunch(ctx)
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
-        val needsOverlayPermission = launchOnConnect && !hasOverlayPermission
-        val autoLaunch = launchOnConnect && hasOverlayPermission
-        ListItem(
-            modifier = Modifier
-                .dpadFocus(RectangleShape)
-                .toggleable(
-                    value = autoLaunch,
-                    role = Role.Switch,
-                    onValueChange = {
-                        viewModel.set(Prefs.LAUNCH_ON_CONNECT, it)
-                        if (it && !canAutoLaunch(ctx)) _openOverlaySettings(ctx)
-                    }
-                ),
-            headlineContent = { Text(stringResource(R.string.setting_launch_on_connect)) },
-            supportingContent = {
-                Text(stringResource(
-                    if (needsOverlayPermission) R.string.setting_launch_on_connect_no_permission
-                    else R.string.setting_launch_on_connect_desc
-                ))
-            },
-            trailingContent = {
-                Switch(checked = autoLaunch, onCheckedChange = null)
-            }
-        )
-
-        SettingChips(
-            title = stringResource(R.string.setting_after_session),
-            description = stringResource(R.string.setting_after_session_desc),
-            value = afterSession,
-            options = listOf(
-                Prefs.PREVIOUS to stringResource(R.string.chip_previous_screen),
-                Prefs.HOME to stringResource(R.string.chip_home_screen),
-                Prefs.STAY to stringResource(R.string.chip_stay),
-            ),
-            onValueChange = { viewModel.set(Prefs.AFTER_SESSION, it) }
-        )
-
-        SectionHeader(stringResource(R.string.section_display))
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_auto_fullscreen),
-            description = stringResource(R.string.setting_auto_fullscreen_desc),
-            checked = autoFullscreen,
-            onCheckedChange = { viewModel.set(Prefs.AUTO_FULLSCREEN, it) }
-        )
-
-        if (isTv()) {
-            SettingChips(
-                title = stringResource(R.string.setting_cover_side),
-                description = stringResource(R.string.setting_cover_side_desc),
-                value = coverSide,
-                options = listOf(
-                    Prefs.LEFT to stringResource(R.string.chip_left),
-                    Prefs.RIGHT to stringResource(R.string.chip_right),
-                    Prefs.SWAP to stringResource(R.string.chip_swap),
-                ),
-                onValueChange = { viewModel.set(Prefs.COVER_SIDE, it) }
-            )
-        }
-
-        SettingResolution(
-            value = resolution,
-            onValueChange = { viewModel.set(Prefs.RESOLUTION, it) }
-        )
-
-        SettingChipField(
-            title = stringResource(R.string.setting_max_fps),
-            description = stringResource(R.string.setting_max_fps_desc),
-            value = maxFps.toString(),
-            presets = listOf("24" to "24", "30" to "30", "60" to "60", "120" to "120"),
-            placeholder = stringResource(R.string.setting_max_fps_placeholder),
-            keyboardType = KeyboardType.Number,
-            onValueChange = { it.toIntOrNull()?.let { v -> viewModel.set(Prefs.MAX_FPS, v) } }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_overscanned),
-            description = stringResource(R.string.setting_overscanned_desc),
-            checked = overscanned,
-            onCheckedChange = { viewModel.set(Prefs.OVERSCANNED, it) }
-        )
-
-        SettingChips(
-            title = stringResource(R.string.setting_theme),
-            description = stringResource(R.string.setting_theme_desc),
-            value = theme,
-            options = listOf(
-                Prefs.AUTO to stringResource(R.string.chip_system),
-                Prefs.LIGHT to stringResource(R.string.chip_light),
-                Prefs.DARK to stringResource(R.string.chip_dark),
-            ),
-            onValueChange = { viewModel.set(Prefs.THEME, it) }
-        )
-
-        SectionHeader(stringResource(R.string.section_decode))
-
-        SettingChips(
-            title = stringResource(R.string.setting_h265),
-            description = stringResource(R.string.setting_h265_desc),
-            value = h265,
-            options = tri,
-            onValueChange = { viewModel.set(Prefs.H265, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_sw_alac),
-            description = stringResource(R.string.setting_sw_alac_desc),
-            checked = forceSwAlac,
-            onCheckedChange = { viewModel.set(Prefs.FORCE_SW_ALAC, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_sw_aac),
-            description = stringResource(R.string.setting_sw_aac_desc),
-            checked = forceSwAac,
-            onCheckedChange = { viewModel.set(Prefs.FORCE_SW_AAC, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_sync_client_volume),
-            description = stringResource(R.string.setting_sync_client_volume_desc),
-            checked = syncClientVolume,
-            onCheckedChange = { viewModel.set(Prefs.SYNC_CLIENT_VOLUME, it) }
-        )
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_remote_keys_to_sender),
-            description = stringResource(R.string.setting_remote_keys_to_sender_desc),
-            checked = remoteKeysToSender,
-            onCheckedChange = { viewModel.set(Prefs.REMOTE_KEYS_TO_SENDER, it) }
-        )
-
-        SectionHeader(stringResource(R.string.section_developer))
-
-        SettingSwitch(
-            title = stringResource(R.string.setting_developer_options),
-            description = stringResource(R.string.setting_developer_options_desc),
-            checked = developerOptions,
-            onCheckedChange = { viewModel.set(Prefs.DEVELOPER_OPTIONS, it) }
-        )
-
-        if (developerOptions) {
-            SettingSwitch(
-                title = stringResource(R.string.setting_auto_start),
-                description = stringResource(R.string.setting_auto_start_desc),
-                checked = autoStart,
-                onCheckedChange = { viewModel.set(Prefs.AUTO_START, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_keep_screen_on),
-                description = stringResource(R.string.setting_keep_screen_on_desc),
-                checked = keepScreenOn,
-                onCheckedChange = { viewModel.set(Prefs.KEEP_SCREEN_ON, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_idle_preview),
-                description = stringResource(R.string.setting_idle_preview_desc),
-                checked = idlePreview,
-                onCheckedChange = { viewModel.set(Prefs.IDLE_PREVIEW, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_advertise_video),
-                description = stringResource(R.string.setting_advertise_video_desc),
-                checked = advertiseVideo,
-                onCheckedChange = { viewModel.set(Prefs.ADVERTISE_VIDEO, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_advertise_mirroring),
-                description = stringResource(R.string.setting_advertise_mirroring_desc),
-                checked = advertiseMirroring,
-                onCheckedChange = { viewModel.set(Prefs.ADVERTISE_MIRRORING, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_advertise_audio),
-                description = stringResource(R.string.setting_advertise_audio_desc),
-                checked = advertiseAudio,
-                onCheckedChange = { viewModel.set(Prefs.ADVERTISE_AUDIO, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_alac),
-                description = stringResource(R.string.setting_alac_desc),
-                checked = alacEnabled,
-                onCheckedChange = { viewModel.set(Prefs.ALAC_ENABLED, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_aac),
-                description = stringResource(R.string.setting_aac_desc),
-                checked = aacEnabled,
-                onCheckedChange = { viewModel.set(Prefs.AAC_ENABLED, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_key_allow_frame_drop),
-                description = stringResource(R.string.setting_key_allow_frame_drop_desc),
-                checked = keyAllowFrameDrop,
-                onCheckedChange = { viewModel.set(Prefs.KEY_ALLOW_FRAME_DROP, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_enforce_sdr),
-                description = stringResource(R.string.setting_enforce_sdr_desc),
-                checked = enforceSdr,
-                onCheckedChange = { viewModel.set(Prefs.ENFORCE_SDR, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_realtime_decoder_priority),
-                description = stringResource(R.string.setting_realtime_decoder_priority_desc),
-                checked = realtimeDecoderPriority,
-                onCheckedChange = { viewModel.set(Prefs.KEY_PRIORITY, it) }
-            )
-
-            SettingChips(
-                title = stringResource(R.string.setting_operating_rate),
-                description = stringResource(R.string.setting_operating_rate_desc),
-                value = operatingRate,
-                options = tri,
-                onValueChange = { viewModel.set(Prefs.OPERATING_RATE, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_low_latency),
-                description = stringResource(R.string.setting_low_latency_desc),
-                checked = lowLatency,
-                onCheckedChange = { viewModel.set(Prefs.LOW_LATENCY, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_scheduled_output_buffer_release),
-                description = stringResource(R.string.setting_scheduled_output_buffer_release_desc),
-                checked = scheduledOutputBufferRelease,
-                onCheckedChange = { viewModel.set(Prefs.SCHEDULED_OUTPUT_BUFFER_RELEASE, it) }
-            )
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_audio_delay),
-                description = stringResource(R.string.setting_audio_delay_desc),
-                checked = audioLatencyMs >= 0,
-                onCheckedChange = { viewModel.set(Prefs.AUDIO_LATENCY_MS, if (it) 250 else -1) }
-            )
-
-            if (audioLatencyMs >= 0) {
-                var sliderVal by remember(audioLatencyMs) { mutableFloatStateOf(audioLatencyMs.toFloat()) }
-                ListItem(
-                    headlineContent = {
-                        Slider(
-                            value = sliderVal,
-                            onValueChange = { sliderVal = it },
-                            onValueChangeFinished = { viewModel.set(Prefs.AUDIO_LATENCY_MS, sliderVal.roundToInt()) },
-                            valueRange = 0f..1000f,
-                            steps = 19,
-                            modifier = Modifier.dpadFocus().dpadAdjust(
-                                onLeft = { viewModel.set(Prefs.AUDIO_LATENCY_MS, (audioLatencyMs - 50).coerceIn(0, 1000)) },
-                                onRight = { viewModel.set(Prefs.AUDIO_LATENCY_MS, (audioLatencyMs + 50).coerceIn(0, 1000)) }
-                            )
-                        )
-                    },
-                    trailingContent = { Text(stringResource(R.string.audio_delay_value, sliderVal.roundToInt())) }
-                )
-            }
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_audio_sync),
-                description = stringResource(R.string.setting_audio_sync_desc),
-                checked = audioSync,
-                onCheckedChange = { viewModel.set(Prefs.AUDIO_SYNC, it) }
-            )
-
-            if (audioSync) {
-                var offsetVal by remember(audioSyncOffsetMs) { mutableFloatStateOf(audioSyncOffsetMs.toFloat()) }
-                ListItem(
-                    headlineContent = {
-                        Slider(
-                            value = offsetVal,
-                            onValueChange = { offsetVal = it },
-                            onValueChangeFinished = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, offsetVal.roundToInt()) },
-                            valueRange = 0f..1000f,
-                            steps = 19,
-                            modifier = Modifier.dpadFocus().dpadAdjust(
-                                onLeft = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, (audioSyncOffsetMs - 50).coerceIn(0, 1000)) },
-                                onRight = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, (audioSyncOffsetMs + 50).coerceIn(0, 1000)) }
-                            )
-                        )
-                    },
-                    trailingContent = { Text(stringResource(R.string.audio_delay_value, offsetVal.roundToInt())) }
-                )
-            }
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_audio_auto_buffer),
-                description = stringResource(R.string.setting_audio_auto_buffer_desc),
-                checked = audioAutoBuffer,
-                onCheckedChange = { viewModel.set(Prefs.AUDIO_AUTO_BUFFER, it) }
-            )
-
-            if (audioAutoBuffer) {
-                val maxStep = Prefs.AUDIO_ADAPTIVE_STEP.range.last
-                var stepVal by remember(audioAdaptiveStep) { mutableFloatStateOf(audioAdaptiveStep.toFloat()) }
-                ListItem(
-                    headlineContent = {
-                        Slider(
-                            value = stepVal,
-                            onValueChange = { stepVal = it },
-                            onValueChangeFinished = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, stepVal.roundToInt()) },
-                            valueRange = 0f..maxStep.toFloat(),
-                            steps = maxStep - 1,
-                            modifier = Modifier.dpadFocus().dpadAdjust(
-                                onLeft = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, (audioAdaptiveStep - 1).coerceIn(0, maxStep)) },
-                                onRight = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, (audioAdaptiveStep + 1).coerceIn(0, maxStep)) }
-                            )
-                        )
-                    },
-                    trailingContent = {
-                        val step = stepVal.roundToInt().coerceIn(0, maxStep)
-                        Text(stringResource(R.string.audio_adaptive_value,
-                            Prefs.ADAPTIVE_PERCENTILES[step],
-                            stringArrayResource(R.array.audio_adaptive_step_names)[step]))
-                    }
-                )
-            } else {
-                SettingTextField(
-                    label = stringResource(R.string.setting_audio_cushion_ms),
-                    value = audioCushionMs.toString(),
-                    onCommit = { viewModel.set(Prefs.AUDIO_CUSHION_MS, it.toInt()) },
-                    description = stringResource(R.string.setting_audio_cushion_ms_desc),
-                    range = Prefs.AUDIO_CUSHION_MS.range
-                )
-            }
 
             SettingTextField(
-                label = stringResource(R.string.setting_oboe_buffer_frames),
-                value = oboeBufferFrames.toString(),
-                onCommit = { viewModel.set(Prefs.OBOE_BUFFER_FRAMES, it.toInt()) },
-                description = stringResource(R.string.setting_oboe_buffer_frames_desc),
-                range = Prefs.OBOE_BUFFER_FRAMES.range
-            )
-
-
-            SettingSwitch(
-                title = stringResource(R.string.setting_debug_overlay),
-                description = stringResource(R.string.setting_debug_overlay_desc),
-                checked = debugEnabled,
-                onCheckedChange = { viewModel.set(Prefs.DEBUG_ENABLED, it) }
+                label = stringResource(R.string.setting_server_port),
+                value = serverPort.toString(),
+                onCommit = { viewModel.set(Prefs.SERVER_PORT, it.toInt()) },
+                range = Prefs.SERVER_PORT.range
             )
 
             SettingSwitch(
-                title = stringResource(R.string.setting_benchmark_log),
-                description = stringResource(R.string.setting_benchmark_log_desc),
-                checked = benchmarkLog,
-                onCheckedChange = { viewModel.set(Prefs.BENCHMARK_LOG, it) }
+                title = stringResource(R.string.setting_boot_auto_start),
+                description = stringResource(R.string.setting_boot_auto_start_desc),
+                checked = bootAutoStart,
+                onCheckedChange = { viewModel.set(Prefs.BOOT_AUTO_START, it) }
             )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_run_in_background),
+                description = stringResource(R.string.setting_run_in_background_desc),
+                checked = runInBackground,
+                onCheckedChange = { viewModel.set(Prefs.RUN_IN_BACKGROUND, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_pause_other_audio),
+                description = stringResource(R.string.setting_pause_other_audio_desc),
+                checked = pauseOtherAudio,
+                onCheckedChange = { viewModel.set(Prefs.PAUSE_OTHER_AUDIO, it) }
+            )
+        }
+        group(R.string.section_connection) {
+            SettingSegmented(
+                title = stringResource(R.string.setting_discovery),
+                summary = stringResource(if (usbOnly) R.string.setting_discovery_usb_desc else R.string.setting_discovery_all_desc),
+                value = usbOnly,
+                options = listOf(
+                    false to stringResource(R.string.chip_all_networks),
+                    true to stringResource(R.string.chip_usb_only),
+                ),
+                onValueChange = { viewModel.set(Prefs.USB_ONLY, it) }
+            )
+
+            if (!usbOnly) {
+                SettingSwitch(
+                    title = stringResource(R.string.setting_own_mdns),
+                    description = stringResource(R.string.setting_own_mdns_desc),
+                    checked = ownMdns,
+                    onCheckedChange = { viewModel.set(Prefs.OWN_MDNS, it) }
+                )
+            }
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_require_pin),
+                description = stringResource(R.string.setting_require_pin_desc),
+                checked = requirePin,
+                onCheckedChange = { viewModel.set(Prefs.REQUIRE_PIN, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_allow_new_conn),
+                description = stringResource(R.string.setting_allow_new_conn_desc),
+                checked = allowNewConn,
+                onCheckedChange = { viewModel.set(Prefs.ALLOW_NEW_CONN, it) }
+            )
+
+            val ctx = LocalContext.current
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var hasOverlayPermission by remember { mutableStateOf(canAutoLaunch(ctx)) }
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) hasOverlayPermission = canAutoLaunch(ctx)
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            val needsOverlayPermission = launchOnConnect && !hasOverlayPermission
+            val autoLaunch = launchOnConnect && hasOverlayPermission
+            ListItem(
+                modifier = Modifier
+                    .dpadFocus(RectangleShape)
+                    .toggleable(
+                        value = autoLaunch,
+                        role = Role.Switch,
+                        onValueChange = {
+                            viewModel.set(Prefs.LAUNCH_ON_CONNECT, it)
+                            if (it && !canAutoLaunch(ctx)) _openOverlaySettings(ctx)
+                        }
+                    ),
+                headlineContent = { Text(stringResource(R.string.setting_launch_on_connect)) },
+                supportingContent = {
+                    Text(stringResource(
+                        if (needsOverlayPermission) R.string.setting_launch_on_connect_no_permission
+                        else R.string.setting_launch_on_connect_desc
+                    ))
+                },
+                trailingContent = {
+                    Switch(checked = autoLaunch, onCheckedChange = null)
+                }
+            )
+
+            SettingChips(
+                title = stringResource(R.string.setting_after_session),
+                description = stringResource(R.string.setting_after_session_desc),
+                value = afterSession,
+                options = listOf(
+                    Prefs.PREVIOUS to stringResource(R.string.chip_previous_screen),
+                    Prefs.HOME to stringResource(R.string.chip_home_screen),
+                    Prefs.STAY to stringResource(R.string.chip_stay),
+                ),
+                onValueChange = { viewModel.set(Prefs.AFTER_SESSION, it) }
+            )
+        }
+        group(R.string.section_display) {
+            SettingSwitch(
+                title = stringResource(R.string.setting_auto_fullscreen),
+                description = stringResource(R.string.setting_auto_fullscreen_desc),
+                checked = autoFullscreen,
+                onCheckedChange = { viewModel.set(Prefs.AUTO_FULLSCREEN, it) }
+            )
+
+            if (isTv()) {
+                SettingChips(
+                    title = stringResource(R.string.setting_cover_side),
+                    description = stringResource(R.string.setting_cover_side_desc),
+                    value = coverSide,
+                    options = listOf(
+                        Prefs.LEFT to stringResource(R.string.chip_left),
+                        Prefs.RIGHT to stringResource(R.string.chip_right),
+                        Prefs.SWAP to stringResource(R.string.chip_swap),
+                    ),
+                    onValueChange = { viewModel.set(Prefs.COVER_SIDE, it) }
+                )
+            }
+
+            SettingResolution(
+                value = resolution,
+                onValueChange = { viewModel.set(Prefs.RESOLUTION, it) }
+            )
+
+            SettingChipField(
+                title = stringResource(R.string.setting_max_fps),
+                description = stringResource(R.string.setting_max_fps_desc),
+                value = maxFps.toString(),
+                presets = listOf("24" to "24", "30" to "30", "60" to "60", "120" to "120"),
+                placeholder = stringResource(R.string.setting_max_fps_placeholder),
+                keyboardType = KeyboardType.Number,
+                onValueChange = { it.toIntOrNull()?.let { v -> viewModel.set(Prefs.MAX_FPS, v) } }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_overscanned),
+                description = stringResource(R.string.setting_overscanned_desc),
+                checked = overscanned,
+                onCheckedChange = { viewModel.set(Prefs.OVERSCANNED, it) }
+            )
+
+            SettingChips(
+                title = stringResource(R.string.setting_theme),
+                description = stringResource(R.string.setting_theme_desc),
+                value = theme,
+                options = listOf(
+                    Prefs.AUTO to stringResource(R.string.chip_system),
+                    Prefs.LIGHT to stringResource(R.string.chip_light),
+                    Prefs.DARK to stringResource(R.string.chip_dark),
+                ),
+                onValueChange = { viewModel.set(Prefs.THEME, it) }
+            )
+        }
+        group(R.string.section_decode) {
+            SettingChips(
+                title = stringResource(R.string.setting_h265),
+                description = stringResource(R.string.setting_h265_desc),
+                value = h265,
+                options = tri,
+                onValueChange = { viewModel.set(Prefs.H265, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_sw_alac),
+                description = stringResource(R.string.setting_sw_alac_desc),
+                checked = forceSwAlac,
+                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_ALAC, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_sw_aac),
+                description = stringResource(R.string.setting_sw_aac_desc),
+                checked = forceSwAac,
+                onCheckedChange = { viewModel.set(Prefs.FORCE_SW_AAC, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_sync_client_volume),
+                description = stringResource(R.string.setting_sync_client_volume_desc),
+                checked = syncClientVolume,
+                onCheckedChange = { viewModel.set(Prefs.SYNC_CLIENT_VOLUME, it) }
+            )
+
+            SettingSwitch(
+                title = stringResource(R.string.setting_remote_keys_to_sender),
+                description = stringResource(R.string.setting_remote_keys_to_sender_desc),
+                checked = remoteKeysToSender,
+                onCheckedChange = { viewModel.set(Prefs.REMOTE_KEYS_TO_SENDER, it) }
+            )
+        }
+        group(R.string.section_developer) {
+            SettingSwitch(
+                title = stringResource(R.string.setting_developer_options),
+                description = stringResource(R.string.setting_developer_options_desc),
+                checked = developerOptions,
+                onCheckedChange = { viewModel.set(Prefs.DEVELOPER_OPTIONS, it) }
+            )
+
+            if (developerOptions) {
+                SettingSwitch(
+                    title = stringResource(R.string.setting_auto_start),
+                    description = stringResource(R.string.setting_auto_start_desc),
+                    checked = autoStart,
+                    onCheckedChange = { viewModel.set(Prefs.AUTO_START, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_keep_screen_on),
+                    description = stringResource(R.string.setting_keep_screen_on_desc),
+                    checked = keepScreenOn,
+                    onCheckedChange = { viewModel.set(Prefs.KEEP_SCREEN_ON, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_idle_preview),
+                    description = stringResource(R.string.setting_idle_preview_desc),
+                    checked = idlePreview,
+                    onCheckedChange = { viewModel.set(Prefs.IDLE_PREVIEW, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_advertise_video),
+                    description = stringResource(R.string.setting_advertise_video_desc),
+                    checked = advertiseVideo,
+                    onCheckedChange = { viewModel.set(Prefs.ADVERTISE_VIDEO, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_advertise_mirroring),
+                    description = stringResource(R.string.setting_advertise_mirroring_desc),
+                    checked = advertiseMirroring,
+                    onCheckedChange = { viewModel.set(Prefs.ADVERTISE_MIRRORING, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_advertise_audio),
+                    description = stringResource(R.string.setting_advertise_audio_desc),
+                    checked = advertiseAudio,
+                    onCheckedChange = { viewModel.set(Prefs.ADVERTISE_AUDIO, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_alac),
+                    description = stringResource(R.string.setting_alac_desc),
+                    checked = alacEnabled,
+                    onCheckedChange = { viewModel.set(Prefs.ALAC_ENABLED, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_aac),
+                    description = stringResource(R.string.setting_aac_desc),
+                    checked = aacEnabled,
+                    onCheckedChange = { viewModel.set(Prefs.AAC_ENABLED, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_key_allow_frame_drop),
+                    description = stringResource(R.string.setting_key_allow_frame_drop_desc),
+                    checked = keyAllowFrameDrop,
+                    onCheckedChange = { viewModel.set(Prefs.KEY_ALLOW_FRAME_DROP, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_enforce_sdr),
+                    description = stringResource(R.string.setting_enforce_sdr_desc),
+                    checked = enforceSdr,
+                    onCheckedChange = { viewModel.set(Prefs.ENFORCE_SDR, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_realtime_decoder_priority),
+                    description = stringResource(R.string.setting_realtime_decoder_priority_desc),
+                    checked = realtimeDecoderPriority,
+                    onCheckedChange = { viewModel.set(Prefs.KEY_PRIORITY, it) }
+                )
+
+                SettingChips(
+                    title = stringResource(R.string.setting_operating_rate),
+                    description = stringResource(R.string.setting_operating_rate_desc),
+                    value = operatingRate,
+                    options = tri,
+                    onValueChange = { viewModel.set(Prefs.OPERATING_RATE, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_low_latency),
+                    description = stringResource(R.string.setting_low_latency_desc),
+                    checked = lowLatency,
+                    onCheckedChange = { viewModel.set(Prefs.LOW_LATENCY, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_scheduled_output_buffer_release),
+                    description = stringResource(R.string.setting_scheduled_output_buffer_release_desc),
+                    checked = scheduledOutputBufferRelease,
+                    onCheckedChange = { viewModel.set(Prefs.SCHEDULED_OUTPUT_BUFFER_RELEASE, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_audio_delay),
+                    description = stringResource(R.string.setting_audio_delay_desc),
+                    checked = audioLatencyMs >= 0,
+                    onCheckedChange = { viewModel.set(Prefs.AUDIO_LATENCY_MS, if (it) 250 else -1) }
+                )
+
+                if (audioLatencyMs >= 0) {
+                    var sliderVal by remember(audioLatencyMs) { mutableFloatStateOf(audioLatencyMs.toFloat()) }
+                    ListItem(
+                        headlineContent = {
+                            Slider(
+                                value = sliderVal,
+                                onValueChange = { sliderVal = it },
+                                onValueChangeFinished = { viewModel.set(Prefs.AUDIO_LATENCY_MS, sliderVal.roundToInt()) },
+                                valueRange = 0f..1000f,
+                                steps = 19,
+                                modifier = Modifier.dpadFocus().dpadAdjust(
+                                    onLeft = { viewModel.set(Prefs.AUDIO_LATENCY_MS, (audioLatencyMs - 50).coerceIn(0, 1000)) },
+                                    onRight = { viewModel.set(Prefs.AUDIO_LATENCY_MS, (audioLatencyMs + 50).coerceIn(0, 1000)) }
+                                )
+                            )
+                        },
+                        trailingContent = { Text(stringResource(R.string.audio_delay_value, sliderVal.roundToInt())) }
+                    )
+                }
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_audio_sync),
+                    description = stringResource(R.string.setting_audio_sync_desc),
+                    checked = audioSync,
+                    onCheckedChange = { viewModel.set(Prefs.AUDIO_SYNC, it) }
+                )
+
+                if (audioSync) {
+                    var offsetVal by remember(audioSyncOffsetMs) { mutableFloatStateOf(audioSyncOffsetMs.toFloat()) }
+                    ListItem(
+                        headlineContent = {
+                            Slider(
+                                value = offsetVal,
+                                onValueChange = { offsetVal = it },
+                                onValueChangeFinished = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, offsetVal.roundToInt()) },
+                                valueRange = 0f..1000f,
+                                steps = 19,
+                                modifier = Modifier.dpadFocus().dpadAdjust(
+                                    onLeft = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, (audioSyncOffsetMs - 50).coerceIn(0, 1000)) },
+                                    onRight = { viewModel.set(Prefs.AUDIO_SYNC_OFFSET_MS, (audioSyncOffsetMs + 50).coerceIn(0, 1000)) }
+                                )
+                            )
+                        },
+                        trailingContent = { Text(stringResource(R.string.audio_delay_value, offsetVal.roundToInt())) }
+                    )
+                }
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_audio_auto_buffer),
+                    description = stringResource(R.string.setting_audio_auto_buffer_desc),
+                    checked = audioAutoBuffer,
+                    onCheckedChange = { viewModel.set(Prefs.AUDIO_AUTO_BUFFER, it) }
+                )
+
+                if (audioAutoBuffer) {
+                    val maxStep = Prefs.AUDIO_ADAPTIVE_STEP.range.last
+                    var stepVal by remember(audioAdaptiveStep) { mutableFloatStateOf(audioAdaptiveStep.toFloat()) }
+                    ListItem(
+                        headlineContent = {
+                            Slider(
+                                value = stepVal,
+                                onValueChange = { stepVal = it },
+                                onValueChangeFinished = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, stepVal.roundToInt()) },
+                                valueRange = 0f..maxStep.toFloat(),
+                                steps = maxStep - 1,
+                                modifier = Modifier.dpadFocus().dpadAdjust(
+                                    onLeft = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, (audioAdaptiveStep - 1).coerceIn(0, maxStep)) },
+                                    onRight = { viewModel.set(Prefs.AUDIO_ADAPTIVE_STEP, (audioAdaptiveStep + 1).coerceIn(0, maxStep)) }
+                                )
+                            )
+                        },
+                        trailingContent = {
+                            val step = stepVal.roundToInt().coerceIn(0, maxStep)
+                            Text(stringResource(R.string.audio_adaptive_value,
+                                Prefs.ADAPTIVE_PERCENTILES[step],
+                                stringArrayResource(R.array.audio_adaptive_step_names)[step]))
+                        }
+                    )
+                } else {
+                    SettingTextField(
+                        label = stringResource(R.string.setting_audio_cushion_ms),
+                        value = audioCushionMs.toString(),
+                        onCommit = { viewModel.set(Prefs.AUDIO_CUSHION_MS, it.toInt()) },
+                        description = stringResource(R.string.setting_audio_cushion_ms_desc),
+                        range = Prefs.AUDIO_CUSHION_MS.range
+                    )
+                }
+
+                SettingTextField(
+                    label = stringResource(R.string.setting_oboe_buffer_frames),
+                    value = oboeBufferFrames.toString(),
+                    onCommit = { viewModel.set(Prefs.OBOE_BUFFER_FRAMES, it.toInt()) },
+                    description = stringResource(R.string.setting_oboe_buffer_frames_desc),
+                    range = Prefs.OBOE_BUFFER_FRAMES.range
+                )
+
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_debug_overlay),
+                    description = stringResource(R.string.setting_debug_overlay_desc),
+                    checked = debugEnabled,
+                    onCheckedChange = { viewModel.set(Prefs.DEBUG_ENABLED, it) }
+                )
+
+                SettingSwitch(
+                    title = stringResource(R.string.setting_benchmark_log),
+                    description = stringResource(R.string.setting_benchmark_log_desc),
+                    checked = benchmarkLog,
+                    onCheckedChange = { viewModel.set(Prefs.BENCHMARK_LOG, it) }
+                )
+            }
         }
     }
 }
@@ -552,13 +550,73 @@ private fun _openOverlaySettings(ctx: Context) {
     }
 }
 
+private val GROUPS = listOf(
+    R.string.section_server, R.string.section_connection, R.string.section_display, R.string.section_decode, R.string.section_developer
+)
+
+/** On a wide screen the groups stand on the left and one of them shows. On a phone they follow each other. */
+@Composable
+private fun SettingsLayout(
+    onBack: () -> Unit,
+    settings: @Composable ColumnScope.(group: @Composable (Int, @Composable () -> Unit) -> Unit) -> Unit
+) = BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    if (maxWidth < 600.dp) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            ScreenTitle(stringResource(R.string.tab_settings), onBack, Modifier.padding(horizontal = edge()))
+            settings { title, content ->
+                SectionHeader(stringResource(title))
+                content()
+            }
+        }
+        return@BoxWithConstraints
+    }
+    var selected by rememberSaveable { mutableIntStateOf(GROUPS.first()) }
+    var inRail by remember { mutableStateOf(false) }
+    val focus = remember { GROUPS.associateWith { FocusRequester() } }
+    val tv = isTv()
+    LaunchedEffect(Unit) { if (tv) focus.getValue(selected).requestFocusUntilLanded(attempts = 20) { inRail } }
+    // with a remote, Back goes to the groups first
+    BackHandler(enabled = tv && !inRail) { focus.getValue(selected).requestFocus() }
+    Row(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .width(280.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .verticalScroll(rememberScrollState())
+                .padding(start = edge() - 20.dp, end = 12.dp, top = if (tv) 40.dp else 12.dp, bottom = 12.dp)
+                .onFocusChanged { inRail = it.hasFocus }
+                // Left from a setting must land on the open group, not on the one at the same height
+                .focusProperties { onEnter = { focus.getValue(selected).requestFocus() } }
+                .focusGroup()
+        ) {
+            ScreenTitle(stringResource(R.string.tab_settings), onBack, Modifier.padding(start = 20.dp, bottom = 12.dp))
+            GROUPS.forEach { g ->
+                Pill(
+                    stringResource(g), { selected = g },
+                    Modifier.fillMaxWidth().focusRequester(focus.getValue(g)).onFocusChanged { if (it.isFocused) selected = g },
+                    selected = g == selected
+                )
+            }
+        }
+        key(selected) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = edge() - 16.dp, top = if (tv) 40.dp else 12.dp, bottom = if (tv) 40.dp else 12.dp)
+            ) {
+                settings { title, content -> if (title == selected) content() }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
     )
 }
 
@@ -592,7 +650,7 @@ private fun SettingResolution(
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     @Composable
-                    fun presetChip(key: String, label: String) = FilterChip(
+                    fun presetChip(key: String, label: String) = SettingChip(
                         selected = value == key && !editing,
                         onClick = {
                             editing = false
@@ -603,7 +661,7 @@ private fun SettingResolution(
                         modifier = Modifier.dpadFocus()
                     )
                     presets.forEach { (key, label) -> presetChip(key, label) }
-                    FilterChip(
+                    SettingChip(
                         selected = !isPreset || editing,
                         onClick = { editing = true },
                         label = { Text(stringResource(R.string.chip_custom)) },
@@ -711,7 +769,7 @@ private fun SettingChipField(
                 Text(description)
                 Spacer(Modifier.height(8.dp))
                 ChipRow(if (editing) "" else value, presets, { editing = false; text = ""; onValueChange(it) }) {
-                    FilterChip(
+                    SettingChip(
                         selected = !isPreset || editing,
                         onClick = { editing = true },
                         label = { Text(stringResource(R.string.chip_custom)) },
@@ -753,7 +811,7 @@ private fun ChipRow(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
-            FilterChip(
+            SettingChip(
                 selected = value == key,
                 onClick = { onSelect(key) },
                 label = { Text(label) },
@@ -805,6 +863,10 @@ private fun <T> SettingSegmented(
                             onClick = { onValueChange(key) },
                             shape = shape,
                             modifier = Modifier.dpadFocus(shape),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primary,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             label = { Text(label) }
                         )
                     }
@@ -832,3 +894,12 @@ private fun SettingSwitch(
         trailingContent = { Switch(checked = checked, onCheckedChange = null) }
     )
 }
+
+/** The selected chip is as strong as the focused button of the other screens. */
+@Composable
+private fun SettingChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) = FilterChip(
+    selected = selected, onClick = onClick, label = label, modifier = modifier, shape = CircleShape,
+    colors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+    )
+)

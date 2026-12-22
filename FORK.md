@@ -27,7 +27,7 @@ Features:
 - [#66](https://github.com/jqssun/android-airplay-server/pull/66) Manual light/dark theme setting (by maxhayim)
 - [#98](https://github.com/jqssun/android-airplay-server/pull/98) Return to the previous app when the session that opened the receiver ends (by bzumik1)
 - [#69](https://github.com/jqssun/android-airplay-server/pull/69) Pause other players while a sender is connected (by MoonZhe)
-- [#70](https://github.com/jqssun/android-airplay-server/pull/70) TV: Back jumps to the tab bar (by MoonZhe)
+- [#70](https://github.com/jqssun/android-airplay-server/pull/70) TV: Back jumps to the tab bar (by MoonZhe). Since .13 there is no tab bar: Back goes to the settings groups, then to the start screen.
 - [#113](https://github.com/jqssun/android-airplay-server/pull/113) Forward TV remote keys to the sender over DACP while mirroring (by sega057)
 - [#107](https://github.com/jqssun/android-airplay-server/pull/107) Sync audio-only streams to sender timestamps (by Anoopnk)
 
@@ -54,6 +54,7 @@ Features:
 - A very large cover no longer stops the app. Before, any device on the network could stop it with one picture.
 - When mirroring stops and the sender stays connected, the black full-screen picture goes away.
 - The log shows the size of each cover.
+- New look for the start, settings, log and phone music screens, in the style of the TV music view: one colour, large text, and the receiver's name as the title, because people look for it on their iPhone. Buttons at the top replace the bar at the bottom. A wide screen shows the settings in groups. Android's own colours no longer change the look. The theme setting (#66) stays.
 - The UxPlay patches have unique numbers (0010 to 0014).
 
 ## Known limits
