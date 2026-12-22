@@ -36,7 +36,8 @@ class DacpController(ctx: Context) {
     val ready: Boolean get() = host.isNotEmpty() && activeRemote.isNotEmpty()
 
     fun update(dacpId: String, activeRemote: String) {
-        this.dacpId = dacpId
+        // the RTSP header drops leading zeros, the sender's mDNS name keeps them
+        this.dacpId = dacpId.padStart(16, '0')
         this.activeRemote = activeRemote
         attempt = 0
         _resolve()
