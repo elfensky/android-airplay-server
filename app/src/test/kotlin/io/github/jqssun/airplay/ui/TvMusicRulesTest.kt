@@ -58,4 +58,9 @@ class TvMusicRulesTest {
         val c = coverColor(pixels)
         assertTrue("$c", c.red > 2 * c.blue)
     }
+
+    @Test
+    fun `a Japanese title counts double`() {
+        assertEquals(listOf(5, 4, 7), listOf("Hello", "夜に", "Yoru 夜").map(::titleWidth))
+    }
 }

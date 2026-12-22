@@ -6,19 +6,27 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import io.github.jqssun.airplay.audio.DacpPlayer
 import io.github.jqssun.airplay.audio.TrackInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -59,8 +67,12 @@ class TvMusicScreenTest {
         }
     }).around(rule)
 
-    private fun start() {
-        rule.setContent { TvMusicScreen(track, player, {}, {}, { exits++ }) }
+    private fun start(fontScale: Float = 1f) {
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                TvMusicScreen(track, player, {}, {}, { exits++ })
+            }
+        }
         idle(2_000)
     }
 
@@ -138,5 +150,25 @@ class TvMusicScreenTest {
         track = TrackInfo("Ой, то не вечер", "Family recordings", "Summer 1994")
         idle(3_000)
         assertEquals("", picture("no-cover").coverSide())
+    }
+
+    @Test
+    fun `without a cover the text changes sides with the track`() {
+        track = TrackInfo("One", album = "A")
+        start()
+        val first = rule.onNodeWithText("One").getBoundsInRoot().left
+        track = TrackInfo("Two", album = "A")
+        idle(3_000)
+        assertEquals(listOf(true, true), listOf(first > 240.dp, rule.onNodeWithText("Two").getBoundsInRoot().left < 60.dp))
+    }
+
+    @Test
+    fun `large system text leaves room for the progress line and the times`() {
+        track = TrackInfo("Three wide lines of large text and no cover here", "One artist, a second artist, a third artist, a choir and a chamber orchestra", "Album")
+        start(fontScale = 2f)
+        ok()
+        picture("large-text")
+        assertTrue(rule.onNodeWithText("3:54").getBoundsInRoot().bottom < 520.dp)
+        assertTrue(rule.onNodeWithText("3:54").getBoundsInRoot().height > 10.dp)
     }
 }

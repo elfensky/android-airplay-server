@@ -1,6 +1,7 @@
 package io.github.jqssun.airplay.audio
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 
 data class TrackInfo(
     val title: String = "",
@@ -15,6 +16,20 @@ data class TrackInfo(
         album == other.album && (album.isNotEmpty() || title == other.title)
 
     companion object {
+        // the height of a 4K screen
+        private const val MAX_COVER_PX = 2160
+
+        /** Android stops the app when it draws a bitmap above 100 MB, and any device on the network can send a cover. */
+        fun decodeCover(data: ByteArray): Bitmap? {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, options)
+            val longest = maxOf(options.outWidth, options.outHeight)
+            options.inSampleSize = 1
+            while (longest / options.inSampleSize > MAX_COVER_PX) options.inSampleSize *= 2
+            options.inJustDecodeBounds = false
+            return BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        }
+
         fun fromDmap(map: Map<String, Any>, existingArt: Bitmap? = null): TrackInfo {
             // DMAP data is often wrapped in mlit container
             val flat = _flatten(map)
