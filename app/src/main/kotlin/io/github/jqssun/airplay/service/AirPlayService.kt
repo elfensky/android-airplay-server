@@ -474,6 +474,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             usbAdvertiser = UsbMdnsAdvertiser(services) { iface, addr ->
                 log(if (iface == null) "USB link down" else "USB link up on $iface (${addr?.hostAddress})")
             }.apply { start() }
+        } else if (prefs[Prefs.OWN_MDNS]) {
+            usbAdvertiser = UsbMdnsAdvertiser(services, lan = true) { iface, addr ->
+                log(if (iface == null) "Network link down" else "Advertising on $iface (${addr?.hostAddress})")
+            }.apply { start() }
         } else {
             nsdManager?.register(services)
         }

@@ -127,4 +127,6 @@ object Prefs {
     const val PREVIOUS = "previous"; const val HOME = "home"; const val STAY = "stay"
     val AFTER_SESSION = str("after_session", PREVIOUS) { it in setOf(PREVIOUS, HOME, STAY) }
     val USB_ONLY = bool("usb_only", false, restart = true)
+    // all networks: answer mDNS in the app (IPv4 only) instead of NsdManager
+    val OWN_MDNS = bool("own_mdns", false, restart = true)
 }
