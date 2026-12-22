@@ -214,7 +214,9 @@
 
     <!-- Settings: Donate -->
     <string name="donate_title">Support this fork</string>
-    <string name="donate_desc">The app is free, and all features stay free. If you like it, you can give a small amount on Ko-fi. Scan the code with a phone. On a phone, tap here.</string>
+    <string name="donate_desc">The app is free, and all features stay free. If you like it, you can give a small amount on Ko-fi.</string>
+    <string name="donate_scan">Scan the code with your phone.</string>
+    <string name="donate_button">Buy me a coffee</string>
     <string name="donate_qr">QR code for the Ko-fi page</string>
     <string name="donate_url" translatable="false">https://ko-fi.com/elfensky</string>
 
