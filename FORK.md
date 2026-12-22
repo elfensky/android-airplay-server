@@ -43,12 +43,20 @@ Features:
 - A seek to a part of the video that is not loaded yet no longer pauses the video. While the receiver loads, it reports the play speed to the sender, not 0. Before, the sender read the 0 as a pause.
 - The log shows the sender's play-speed and seek requests.
 - After a seek, the receiver reports the new position from the moment the seek arrives. Before, the first position report after the seek could still hold the old position.
-- The UxPlay patches have unique numbers (0010 to 0013).
+- A `/scrub` or `/rate` request without a value no longer stops the app. Before, any device on the network could stop it with one request.
+- The app no longer closes on devices without picture-in-picture ([#110](https://github.com/jqssun/android-airplay-server/issues/110)).
+- New setting "Use the built-in mDNS responder", off by default. Turn it on if senders stop seeing the receiver after some time, for example on Android 14 with many IPv6 addresses ([#101](https://github.com/jqssun/android-airplay-server/issues/101), patch from the reporter of the issue).
+- A video playlist whose address has no `.m3u8` plays ([#111](https://github.com/jqssun/android-airplay-server/issues/111), patch from the reporter of the issue).
+- After a pause from the TV, the app stays on "paused" ([#84](https://github.com/jqssun/android-airplay-server/issues/84)). The position also stops at the right time.
+- The TV remote controls the sender in every session. Before, it did nothing in about 1 of 16 sessions, when the sender's remote-control ID started with a zero.
+- The UxPlay patches have unique numbers (0010 to 0014).
 
 ## Known limits
 
 - The remote-control lookup (#108) accepts any answer on the local network. A hostile device on the same network could pause or skip the sender's playback.
 - On Android 6, the Let's Encrypt roots of #112 do not apply. Android reads that configuration only from Android 7.
 - A direct HTTP(S) video, for example from Safari (#86), does not apply the sender's audio language choice (#94). The YouTube app is not affected.
+- The built-in mDNS responder uses one network link and IPv4 only.
+- When the receiver starts, Apple devices on the network connect to it for a moment. This pauses another player on the TV (#69). The AirPlay picker does not do this.
 - "Sync audio to sender" (#107) is on by default. Turn it off if music stutters.
 - In the iOS YouTube app, a drag on the progress bar ends paused. YouTube does this without AirPlay too, so this receiver cannot change it. Press play once to continue.

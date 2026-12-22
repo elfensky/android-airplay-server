@@ -16,7 +16,7 @@ With ADB connected to the same device, run:
 python3 tools/check_service_recovery.py TV_HOST
 ```
 
-For a separately packaged debug build, pass `--package PACKAGE`. For a selected
+For a debug build with another package ID, pass `--package PACKAGE`. For a selected
 ADB transport, pass `--serial SERIAL`. The script uses only Python's standard
 library and ADB, rejects packages that cannot use `run-as`, and kills the app
 process under its own UID. It requires a new PID, a responsive AirPlay server,
