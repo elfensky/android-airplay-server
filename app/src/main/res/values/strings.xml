@@ -173,8 +173,8 @@
     <string name="chip_device_portrait">Portrait</string>
     <string name="chip_device_landscape">Landscape</string>
     <string name="chip_system">System</string>
-    <string name="chip_light">White</string>
-    <string name="chip_dark">Night</string>
+    <string name="chip_light">Light</string>
+    <string name="chip_dark">Dark</string>
     <string name="chip_black">Black (OLED)</string>
 
     <!-- Settings: Decode -->
