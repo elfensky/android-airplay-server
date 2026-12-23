@@ -198,7 +198,7 @@ class AirPlayVideoPlayer(
         if (error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
             item.localConfiguration?.mimeType != null) return false
         Log.i(TAG, "unknown container, retrying as HLS")
-        p.setMediaItem(item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(), p.currentPosition)
+        p.setMediaItem(item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(), p.currentPosition.coerceAtLeast(0))
         p.prepare()
         return true
     }
@@ -320,7 +320,8 @@ class AirPlayVideoPlayer(
     private fun _reportPlaybackInfo() {
         val p = player ?: return
         val durationMs = p.duration
-        val position = _pendingSeekS.takeIf { it >= 0f } ?: (p.currentPosition / 1000f)
+        // the lip sync offset makes the start of a video negative
+        val position = _pendingSeekS.takeIf { it >= 0f } ?: (p.currentPosition.coerceAtLeast(0) / 1000f)
         // 0 = live/unknown (TIME_UNSET); a real value only exists for vod
         val duration = if (durationMs == C.TIME_UNSET) 0f else durationMs / 1000f
         val rate = if (p.playWhenReady && p.playbackState == Player.STATE_READY) p.playbackParameters.speed else 0f
@@ -365,6 +366,8 @@ class AirPlayVideoPlayer(
 internal class OffsetAudioSink(sink: AudioSink, private val offsetUs: () -> Long) : ForwardingAudioSink(sink) {
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val positionUs = super.getCurrentPositionUs(sourceEnded)
-        return if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET) positionUs else positionUs - offsetUs()
+        if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET) return positionUs
+        // the position is media time, the delay of the speaker is real time
+        return positionUs - (offsetUs() * playbackParameters.speed).toLong()
     }
 }

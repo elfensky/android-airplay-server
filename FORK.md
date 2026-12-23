@@ -34,7 +34,7 @@ Features:
 - [#113](https://github.com/jqssun/android-airplay-server/pull/113) Forward TV remote keys to the sender over DACP while mirroring (by sega057)
 - [#107](https://github.com/jqssun/android-airplay-server/pull/107) Sync audio-only streams to sender timestamps (by Anoopnk)
 - [#67](https://github.com/jqssun/android-airplay-server/pull/67) The receiver uses the name of the device, until you set another name (by maxhayim)
-- [#63](https://github.com/jqssun/android-airplay-server/pull/63) "Video lip sync": a sound delay setting for AirPlay video (by kieranx)
+- [#63](https://github.com/jqssun/android-airplay-server/pull/63) "Video lip sync" delays the picture of an AirPlay video, for sound that arrives late, for example from a soundbar (by kieranx)
 
 ## Upstream pull requests not included
 
@@ -79,10 +79,12 @@ Features:
 - The receiver tells the sender when a song or video has ended. Before, Plex did not start the next song.
 - The settings have a "Report a problem" group: the mail address support@drunik.be and the GitHub page of this fork, as buttons on a phone and as QR codes on a TV.
 - The settings have a "Donate" group for [Ko-fi](https://ko-fi.com/elfensky): a button on a phone or tablet, a QR code on a TV. A donation unlocks nothing: all features stay free.
-- The UxPlay patches have unique numbers (0010 to 0015).
+- PIN pairing: the receiver remembers a sender only after the proof of the PIN. Steps in the wrong order no longer stop the app.
+- The UxPlay patches have unique numbers (0010 to 0016).
 
 ## Known limits
 
+- The PIN stops a connection by accident. It is not strong protection against an attacker on the same network.
 - The receiver remembers at most 16 senders that paired with the PIN. To forget them, clear the app's data in the Android settings.
 - Plex usually converts its music and then sends no title and no cover, so the music view shows "Unknown".
 - The Immich app on an iPhone does not send its videos over AirPlay: it stays on the loading symbol and sends no request to the receiver. Use Google Cast in Immich.

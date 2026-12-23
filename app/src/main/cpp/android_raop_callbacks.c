@@ -313,10 +313,9 @@ static void _register_client(void *cls, const char *device_id, const char *pk_st
     LOGI("registered client pk (slot %d)", ctx->registered_count);
     if (ctx->registered_path) {
         FILE *f = fopen(ctx->registered_path, "a");
-        if (f) {
-            fprintf(f, "%s\n", pk_str);
-            fclose(f);
-        } else {
+        bool saved = f && fprintf(f, "%s\n", pk_str) > 0;
+        if (f && fclose(f) != 0) saved = false;
+        if (!saved) {
             LOGW("could not save registered client to %s", ctx->registered_path);
         }
     }
