@@ -1,9 +1,9 @@
 # AirPlay Receiver for Android
 
-> [!NOTE]
-> **This is a fork.** It adds open upstream pull requests that are not merged yet, with review fixes. Package ID `ren.lav.airplay`: it installs beside the upstream app. What it contains and its known limits: [FORK.md](FORK.md). Download: [latest release](https://github.com/elfensky/android-airplay-server/releases/latest).
+> [!IMPORTANT]
+> **This app is now [Luftspiel](https://github.com/elfensky/luftspiel).** This repository is closed: it gets no new versions, and it stays readable. Download Luftspiel: [latest release](https://github.com/elfensky/luftspiel/releases/latest).
 >
-> The app is free, and all features stay free. If you like this fork, you can [support it on Ko-fi](https://ko-fi.com/elfensky).
+> Luftspiel has a new package ID (`ren.lav.luftspiel`), so it cannot update this app. Install Luftspiel, set it up, then remove this app. Settings and paired senders do not carry over. What this last version contains: [FORK.md](FORK.md).
 
 [![Stars](https://img.shields.io/github/stars/jqssun/android-airplay-server)](https://github.com/jqssun/android-airplay-server)
 [![GitHub](https://img.shields.io/github/downloads/jqssun/android-airplay-server/total?label=GitHub&logo=GitHub)](https://github.com/jqssun/android-airplay-server/releases)
