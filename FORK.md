@@ -1,5 +1,8 @@
 # About this fork
 
+> [!IMPORTANT]
+> **This is the last version with this name.** The app is now **Luftspiel**: [github.com/elfensky/luftspiel](https://github.com/elfensky/luftspiel). Luftspiel cannot update this app, because it has a new package ID. Install Luftspiel, set it up, then remove this app. Settings and paired senders do not carry over.
+
 This fork of [jqssun/android-airplay-server](https://github.com/jqssun/android-airplay-server) adds open upstream pull requests that are not merged yet. Their code is reviewed, and the review fixes are included.
 
 - **Base:** upstream v0.0.36 (`a46cca0`, 2026-10-19).
