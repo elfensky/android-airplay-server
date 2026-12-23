@@ -278,3 +278,4 @@ void android_dnssd_set_codecs(dnssd_t *dnssd, int alac, int aac) {
 const char *android_dnssd_get_raop_servname(dnssd_t *dnssd) {
     return dnssd->raop_servname;
 }
+int ci_probe(void) { return 1; }

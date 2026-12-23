@@ -5,3 +5,4 @@ import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class AirPlayApp : Application()
+internal const val CI_PROBE = 1
