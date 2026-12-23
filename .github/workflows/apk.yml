@@ -80,7 +80,10 @@ jobs:
         run: |
           cpp=HEAD:app/src/main/cpp
           inputs=$(git rev-parse $cpp/CMakeLists.txt $cpp/cmake $cpp/third_party/openssl-cmake $cpp/third_party/ffmpeg)
-          echo "key=native-$(echo "$inputs" | sha256sum | cut -c1-16)-" >> "$GITHUB_OUTPUT"
+          # OpenSSL writes its build date into libcrypto.so. The date of its submodule makes a cached and a clean build the same.
+          epoch=$(git -C app/src/main/cpp/third_party/openssl-cmake log -1 --pretty=%ct)
+          echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
+          echo "key=native-$(echo "$inputs $epoch" | sha256sum | cut -c1-16)-" >> "$GITHUB_OUTPUT"
 
       - name: OpenSSL and FFmpeg from an earlier build
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -106,9 +109,6 @@ jobs:
       # The only step that writes the build cache, and it runs before the signing key exists.
       - name: Unit tests, native code, R8 and lint
         run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
-          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$GITHUB_ENV"
-          export SOURCE_DATE_EPOCH
           ./gradlew --build-cache testDebugUnitTest mergeReleaseNativeLibs minifyReleaseWithR8 lintVitalRelease --stacktrace
 
       - name: Signing key
