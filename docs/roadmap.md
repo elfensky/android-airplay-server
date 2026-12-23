@@ -132,7 +132,7 @@ Other items:
 
 - With a PIN or a password on, a request with an incomplete `Authorization` header reads a null pointer in UxPlay (`raop_handlers.h`, `pairing.c`) and stops the app. Found by code reading on 2026-12-22, not reproduced.
 - A seek in a live stream still reports speed 0 while it loads, so the sender may pause. Not tested.
-- [#80](https://github.com/jqssun/android-airplay-server/pull/80) Keep PIN-paired senders after a restart.
+- [#76](https://github.com/jqssun/android-airplay-server/pull/76), [#78](https://github.com/jqssun/android-airplay-server/pull/78) Sharper 4K mirroring, straight to the screen. No 4K TV for the test.
 - [#116](https://github.com/jqssun/android-airplay-server/issues/116) Wrong mirroring colours on some Fire TV devices. No test device.
 - [#82](https://github.com/jqssun/android-airplay-server/issues/82) Mac mirroring: the audio offset changes at each connection.
 - [#115](https://github.com/jqssun/android-airplay-server/issues/115), [#117](https://github.com/jqssun/android-airplay-server/issues/117) AirPlay video does not start. The fork logs the player error (#103), so a log from a reporter comes first.

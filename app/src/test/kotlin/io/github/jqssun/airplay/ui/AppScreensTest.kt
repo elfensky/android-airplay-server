@@ -2,12 +2,14 @@ package io.github.jqssun.airplay.ui
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.key.Key
@@ -404,5 +406,40 @@ class AppScreensTest {
         state("mirroringActive", false)
         rule.waitForIdle()
         rule.onNodeWithText("Stop").assertIsFocused()
+    }
+
+    // a TV cannot turn: Fire OS then draws the whole app stretched
+    private fun tallVideo() {
+        state("videoPlaybackActive", true); state("videoPlaybackAspect", 9f / 16f)
+        rule.mainClock.autoAdvance = false
+        start()
+        viewModel.showVideoOverlay()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    @Test
+    fun `a TV does not turn for a tall video`() {
+        remote()
+        tallVideo()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, rule.activity.requestedOrientation)
+        rule.onNodeWithContentDescription("Lock controls").assertExists()
+        rule.onNodeWithContentDescription("Rotate screen").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a phone turns for a tall video`() {
+        tallVideo()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, rule.activity.requestedOrientation)
+        rule.onNodeWithContentDescription("Rotate screen").assertExists()
+    }
+
+    @Test
+    fun `a receiver without a name shows the name of the device`() {
+        remote()
+        Settings.Global.putString(rule.activity.contentResolver, Settings.Global.DEVICE_NAME, "Bedroom TV")
+        viewModel.set(Prefs.SERVER_NAME, "")
+        start()
+        rule.onNodeWithText("Bedroom TV").assertIsDisplayed()
     }
 }

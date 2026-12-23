@@ -213,7 +213,10 @@ fun MainScreen(
             onDispose { brightnessState?.clearOverride() }
         }
         // orientation follows the video aspect; manual rotate holds until the next video
+        // a TV cannot turn: Fire OS then draws the whole app stretched
+        val tv = isTv()
         LaunchedEffect(videoPlaybackAspect) {
+            if (tv) return@LaunchedEffect
             activity?.requestedOrientation = if (videoPlaybackAspect < 1f) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             } else {
@@ -436,7 +439,7 @@ fun MainScreen(
                         durationMs = durationMs,
                         contentScale = zoomState.contentScale,
                         isPipSupported = isPipSupported,
-                        onRotateClick = {
+                        onRotateClick = if (tv) null else ({
                             activity?.let {
                                 it.requestedOrientation =
                                     if (it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -445,7 +448,7 @@ fun MainScreen(
                                         ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                                     }
                             }
-                        },
+                        }),
                         onLockClick = {
                             viewModel.showVideoOverlay()
                             controlsLocked = true
