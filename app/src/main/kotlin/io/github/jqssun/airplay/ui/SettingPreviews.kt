@@ -136,7 +136,7 @@ internal fun NameOnSender(name: String) {
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Tv, null, Modifier.size(20.dp))
-            Text(name.ifBlank { Prefs.SERVER_NAME.def }, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+            Text(name, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

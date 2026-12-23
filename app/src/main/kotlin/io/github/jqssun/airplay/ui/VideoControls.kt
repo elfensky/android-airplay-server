@@ -252,7 +252,7 @@ fun VideoControlsBottom(
     durationMs: Long,
     contentScale: VideoContentScale,
     isPipSupported: Boolean,
-    onRotateClick: () -> Unit,
+    onRotateClick: (() -> Unit)?,
     onLockClick: () -> Unit,
     onContentScaleClick: () -> Unit,
     onPipClick: () -> Unit,
@@ -300,12 +300,14 @@ fun VideoControlsBottom(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
-            PlayerButton(modifier = Modifier.size(30.dp), onClick = onRotateClick) {
-                Icon(
-                    Icons.Rounded.ScreenRotation,
-                    contentDescription = stringResource(R.string.cd_rotate),
-                    modifier = Modifier.size(20.dp),
-                )
+            if (onRotateClick != null) {
+                PlayerButton(modifier = Modifier.size(30.dp), onClick = onRotateClick) {
+                    Icon(
+                        Icons.Rounded.ScreenRotation,
+                        contentDescription = stringResource(R.string.cd_rotate),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         PlayerSeekbar(

@@ -2,7 +2,8 @@
 
 These tests exercise the actual UxPlay RTP receiver and packet buffer, together
 with the application's PCM timeline buffer. They run on the host without an
-Android SDK. Python 3, Git, Clang, and Clang++ must be available on `PATH`.
+Android SDK. Python 3, Git, Clang, Clang++, and pkg-config
+must be available on `PATH`, with the headers of OpenSSL.
 
 Initialize the UxPlay submodule before running them:
 
@@ -27,6 +28,8 @@ Coverage includes:
 - FLUSH with and without a target sequence number, including an empty buffer.
 - The real receive loop over local UDP sockets: silent restart, expiration
   without another incoming data packet, and recovery after FLUSH.
+- PIN pairing with a real SRP client: the right PIN, a wrong PIN, a sender that
+  skips the proof, and steps in the wrong order.
 - PCM flushing that discards old samples while retaining samples decoded after
   the flush boundary, repeated timeline resets, and adaptive-delay reset.
 

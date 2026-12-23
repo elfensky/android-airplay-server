@@ -135,6 +135,8 @@ class VideoPipeline {
             // no display: keep consuming so decoder doesn't stall
             egl.makeCurrent()
             st.updateTexImage()
+            // the next display paints this frame first, with its own matrix
+            st.getTransformMatrix(texMatrix)
             hasFrame = true
             return
         }

@@ -15,7 +15,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -52,6 +56,10 @@ class AirPlayVideoPlayer(
     private var pendingSurface: Surface? = null
     private var _retriedWithH264 = false
     private var clientGain = 1f
+
+    // lip sync: how far to hold frames back behind the audio clock; read live, so changes apply mid-playback
+    @Volatile var avOffsetMs: Int = 0
+
     private val mediaHttp by lazy {
         OkHttpClient.Builder()
             // CLEARTEXT: an HTTPS playlist may list plain-HTTP segments; redirects between HTTP and HTTPS stay off
@@ -190,7 +198,7 @@ class AirPlayVideoPlayer(
         if (error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
             item.localConfiguration?.mimeType != null) return false
         Log.i(TAG, "unknown container, retrying as HLS")
-        p.setMediaItem(item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(), p.currentPosition)
+        p.setMediaItem(item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(), p.currentPosition.coerceAtLeast(0))
         p.prepare()
         return true
     }
@@ -200,8 +208,8 @@ class AirPlayVideoPlayer(
         _stopInternal(reportStopped = false)
         _retriedWithH264 = false
         // Decoder fallback: if the preferred decoder fails to start, try the next one for the format.
-        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-        val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        @androidx.annotation.OptIn(UnstableApi::class)
+        val renderers = _renderersFactory().setEnableDecoderFallback(true)
         val p = (buildPlayer?.invoke(context)
             ?: ExoPlayer.Builder(context, renderers).setMediaSourceFactory(mediaSourceFactory(location)).build()).also {
             it.addListener(_listener)
@@ -312,7 +320,8 @@ class AirPlayVideoPlayer(
     private fun _reportPlaybackInfo() {
         val p = player ?: return
         val durationMs = p.duration
-        val position = _pendingSeekS.takeIf { it >= 0f } ?: (p.currentPosition / 1000f)
+        // the lip sync offset makes the start of a video negative
+        val position = _pendingSeekS.takeIf { it >= 0f } ?: (p.currentPosition.coerceAtLeast(0) / 1000f)
         // 0 = live/unknown (TIME_UNSET); a real value only exists for vod
         val duration = if (durationMs == C.TIME_UNSET) 0f else durationMs / 1000f
         val rate = if (p.playWhenReady && p.playbackState == Player.STATE_READY) p.playbackParameters.speed else 0f
@@ -334,8 +343,31 @@ class AirPlayVideoPlayer(
         )
     }
 
+    // video frames are released against the audio clock, so reporting audio as behind holds the picture back
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun _renderersFactory() = object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioTrackPlaybackParams: Boolean,
+        ): AudioSink? = super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+            ?.let { OffsetAudioSink(it) { avOffsetMs * 1000L } }
+    }
+
     companion object {
         private const val TAG = "AirPlayVideoPlayer"
         private const val REPORT_INTERVAL_MS = 250L
+    }
+}
+
+// only shifts the reported position; the renderer clamps backward steps, so raising the offset mid-play
+// holds the picture until audio catches up and lowering it drops frames to catch up
+@UnstableApi
+internal class OffsetAudioSink(sink: AudioSink, private val offsetUs: () -> Long) : ForwardingAudioSink(sink) {
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val positionUs = super.getCurrentPositionUs(sourceEnded)
+        if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET) return positionUs
+        // the position is media time, the delay of the speaker is real time
+        return positionUs - (offsetUs() * playbackParameters.speed).toLong()
     }
 }

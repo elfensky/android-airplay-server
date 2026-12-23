@@ -1,5 +1,8 @@
 # About this fork
 
+> [!IMPORTANT]
+> **This is the last version with this name.** The app is now **Luftspiel**: [github.com/elfensky/luftspiel](https://github.com/elfensky/luftspiel). Luftspiel cannot update this app, because it has a new package ID. Install Luftspiel, set it up, then remove this app. Settings and paired senders do not carry over.
+
 This fork of [jqssun/android-airplay-server](https://github.com/jqssun/android-airplay-server) adds open upstream pull requests that are not merged yet. Their code is reviewed, and the review fixes are included.
 
 - **Base:** upstream v0.0.36 (`a46cca0`, 2026-10-19).
@@ -21,6 +24,9 @@ Bug fixes:
 - [#108](https://github.com/jqssun/android-airplay-server/pull/108) DACP: fall back to a one-shot mDNS query when the NSD resolve never answers (by diawel)
 - [#112](https://github.com/jqssun/android-airplay-server/pull/112) Trust Let's Encrypt roots on Android < 7.1.1 (by Maksyn23)
 - [#94](https://github.com/jqssun/android-airplay-server/pull/94) Honor the sender's audio language choice (by ttrabold)
+- [#80](https://github.com/jqssun/android-airplay-server/pull/80) Keep PIN-paired senders after a restart (by LimboK151)
+- From [#95](https://github.com/jqssun/android-airplay-server/pull/95): a TV no longer turns the app for a tall video, and shows no rotate button (by Techdruid)
+- From [#78](https://github.com/jqssun/android-airplay-server/pull/78): the first picture on a new display uses its own position data (by kaka0030)
 
 Features:
 
@@ -30,6 +36,18 @@ Features:
 - [#70](https://github.com/jqssun/android-airplay-server/pull/70) TV: Back jumps to the tab bar (by MoonZhe). Since .13 there is no tab bar: Back goes to the settings groups, then to the start screen.
 - [#113](https://github.com/jqssun/android-airplay-server/pull/113) Forward TV remote keys to the sender over DACP while mirroring (by sega057)
 - [#107](https://github.com/jqssun/android-airplay-server/pull/107) Sync audio-only streams to sender timestamps (by Anoopnk)
+- [#67](https://github.com/jqssun/android-airplay-server/pull/67) The receiver uses the name of the device, until you set another name (by maxhayim)
+- [#63](https://github.com/jqssun/android-airplay-server/pull/63) "Video lip sync" delays the picture of an AirPlay video, for sound that arrives late, for example from a soundbar (by kieranx)
+
+## Upstream pull requests not included
+
+- Same goal as #98, which is included: [#21](https://github.com/jqssun/android-airplay-server/pull/21), [#62](https://github.com/jqssun/android-airplay-server/pull/62), [#64](https://github.com/jqssun/android-airplay-server/pull/64), [#88](https://github.com/jqssun/android-airplay-server/pull/88).
+- [#96](https://github.com/jqssun/android-airplay-server/pull/96) and the rest of [#95](https://github.com/jqssun/android-airplay-server/pull/95): this fork has its own TV and music screens.
+- [#22](https://github.com/jqssun/android-airplay-server/pull/22): a timer that ends an abandoned video. It can end a video that is only paused.
+- [#15](https://github.com/jqssun/android-airplay-server/pull/15): a mix of many changes. The fork covers most of them in another way.
+- [#76](https://github.com/jqssun/android-airplay-server/pull/76) and [#78](https://github.com/jqssun/android-airplay-server/pull/78): sharper 4K mirroring. The best candidate for later. It needs a test on a 4K TV.
+- [#60](https://github.com/jqssun/android-airplay-server/pull/60): only for HiMedia boxes. No test device.
+- [#74](https://github.com/jqssun/android-airplay-server/pull/74) and [#77](https://github.com/jqssun/android-airplay-server/pull/77): screen extension. Too large to review and support here.
 
 ## Changes in this fork
 
@@ -64,10 +82,13 @@ Features:
 - The receiver tells the sender when a song or video has ended. Before, Plex did not start the next song.
 - The settings have a "Report a problem" group: the mail address support@drunik.be and the GitHub page of this fork, as buttons on a phone and as QR codes on a TV.
 - The settings have a "Donate" group for [Ko-fi](https://ko-fi.com/elfensky): a button on a phone or tablet, a QR code on a TV. A donation unlocks nothing: all features stay free.
-- The UxPlay patches have unique numbers (0010 to 0015).
+- PIN pairing: the receiver remembers a sender only after the proof of the PIN. Steps in the wrong order no longer stop the app.
+- The UxPlay patches have unique numbers (0010 to 0016).
 
 ## Known limits
 
+- The PIN stops a connection by accident. It is not strong protection against an attacker on the same network.
+- The receiver remembers at most 16 senders that paired with the PIN. To forget them, clear the app's data in the Android settings.
 - Plex usually converts its music and then sends no title and no cover, so the music view shows "Unknown".
 - The Immich app on an iPhone does not send its videos over AirPlay: it stays on the loading symbol and sends no request to the receiver. Use Google Cast in Immich.
 - Plex on an iPad can stop at a song change: the sender adds the next song with `playlistInsert`, which UxPlay does not support ([docs/roadmap.md](docs/roadmap.md)).

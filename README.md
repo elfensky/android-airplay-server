@@ -60,6 +60,7 @@ The music comes from this app, the pictures come from the Google Cast app of the
 - Video resolution, overscan, and frame rate control
 - Light, dark and black (OLED) themes with an accent color of your choice
 - Audio latency control and support for software decoder fallback
+- Video lip sync offset for soundbars and AV receivers that delay audio (e.g. over HDMI ARC)
 - Debug overlay with real-time statistics (FPS, bitrate, codec, resolution, frame count, audio volume, etc.)
 - Android native media session integration with notification controls
 - Wired secondary display for macOS/iPadOS devices over USB tethering

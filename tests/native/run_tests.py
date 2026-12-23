@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Host regressions against the pinned UxPlay source; no Android SDK required.
 
-Uses real buffer/RTP/timeline code. Crypto and sender clock synchronization are
+Uses real buffer/RTP/timeline/pairing code. In the RTP test, crypto and sender clock synchronization are
 stubbed: these tests validate sequencing and recovery, not decoding or devices.
 """
 import argparse
@@ -65,6 +65,15 @@ def main():
             '-I', str(CPP), str(native / 'timeline_test.cpp'), '-pthread',
             '-o', str(tmp / 'timeline_test'))
         run(str(tmp / 'timeline_test'))
+        # the client half of SRP is in the source, but switched off
+        for name in ('srp.c', 'srp.h'):
+            source = tmp / 'lib' / name
+            source.write_text(source.read_text().replace('#if 0', '#if 1'))
+        openssl = subprocess.check_output(['pkg-config', '--cflags', '--libs', 'libcrypto'], text=True).split()
+        run('clang', '-std=gnu17', *common, *platform, '-I', str(tmp / 'lib'), str(native / 'pin_pairing_test.c'),
+            *(str(tmp / 'lib' / name) for name in ('pairing.c', 'crypto.c', 'srp.c', 'utils.c')),
+            *openssl, '-lm', '-o', str(tmp / 'pin_test'))
+        run(str(tmp / 'pin_test'), str(tmp / 'key.pem'))
 
 
 if __name__ == '__main__':

@@ -54,10 +54,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.appSettingsIntent
+import io.github.jqssun.airplay.deviceName
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import kotlin.math.roundToInt
+
+private const val VIDEO_AV_OFFSET_STEP_MS = 10
 
 @Composable
 fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> Unit) {
@@ -91,6 +94,7 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
     val pauseOtherAudio by viewModel.pref(Prefs.PAUSE_OTHER_AUDIO).collectAsState()
     val serverPort by viewModel.pref(Prefs.SERVER_PORT).collectAsState()
     val audioLatencyMs by viewModel.pref(Prefs.AUDIO_LATENCY_MS).collectAsState()
+    val videoAvOffsetMs by viewModel.pref(Prefs.VIDEO_AV_OFFSET_MS).collectAsState()
     val forceSwAlac by viewModel.pref(Prefs.FORCE_SW_ALAC).collectAsState()
     val forceSwAac by viewModel.pref(Prefs.FORCE_SW_AAC).collectAsState()
     val syncClientVolume by viewModel.pref(Prefs.SYNC_CLIENT_VOLUME).collectAsState()
@@ -117,12 +121,15 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
 
     SettingsLayout(onBack) { group ->
         group(R.string.section_server) {
+            val deviceName = LocalContext.current.deviceName()
             SettingTextField(
                 label = stringResource(R.string.setting_server_name),
                 value = serverName,
-                onCommit = { viewModel.set(Prefs.SERVER_NAME, it) }
+                onCommit = { viewModel.set(Prefs.SERVER_NAME, it) },
+                description = stringResource(R.string.setting_server_name_desc),
+                placeholder = deviceName
             )
-            NameOnSender(serverName)
+            NameOnSender(serverName.ifBlank { deviceName })
 
             SettingTextField(
                 label = stringResource(R.string.setting_server_port),
@@ -313,6 +320,30 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                 onCheckedChange = { viewModel.set(Prefs.OVERSCANNED, it) },
                 off = Effect(stringResource(R.string.overscanned_off), overscan(border = false)),
                 on = Effect(stringResource(R.string.overscanned_on), overscan(border = true))
+            )
+
+            val maxOffset = Prefs.VIDEO_AV_OFFSET_MS.range.last
+            var offsetVal by remember(videoAvOffsetMs) { mutableFloatStateOf(videoAvOffsetMs.toFloat()) }
+            fun stepOffset(by: Int) = viewModel.set(Prefs.VIDEO_AV_OFFSET_MS, (videoAvOffsetMs + by).coerceIn(0, maxOffset))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.setting_video_av_offset)) },
+                supportingContent = {
+                    Column {
+                        Text(stringResource(R.string.setting_video_av_offset_desc))
+                        Slider(
+                            value = offsetVal,
+                            onValueChange = { offsetVal = it },
+                            onValueChangeFinished = { viewModel.set(Prefs.VIDEO_AV_OFFSET_MS, offsetVal.roundToInt()) },
+                            valueRange = 0f..maxOffset.toFloat(),
+                            steps = maxOffset / VIDEO_AV_OFFSET_STEP_MS - 1,
+                            modifier = Modifier.dpadFocus().dpadAdjust(
+                                onLeft = { stepOffset(-VIDEO_AV_OFFSET_STEP_MS) },
+                                onRight = { stepOffset(VIDEO_AV_OFFSET_STEP_MS) }
+                            )
+                        )
+                    }
+                },
+                trailingContent = { Text(stringResource(R.string.audio_delay_value, offsetVal.roundToInt())) }
             )
 
             SettingPictures(
@@ -874,7 +905,8 @@ private fun SettingTextField(
     value: String,
     onCommit: (String) -> Unit,
     description: String? = null,
-    range: IntRange? = null
+    range: IntRange? = null,
+    placeholder: String? = null
 ) {
     var text by remember(value) { mutableStateOf(value) }
     val valid = range == null || text.toIntOrNull()?.let { it in range } == true
@@ -885,6 +917,7 @@ private fun SettingTextField(
         value = text,
         onValueChange = { text = if (range == null) it else it.filter { c -> c.isDigit() }.take(6) },
         label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
         supportingText = description?.let { { Text(it) } },
         singleLine = true,
         isError = !valid,

@@ -45,6 +45,7 @@ import androidx.media3.common.Player
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
 import io.github.jqssun.airplay.audio.TrackInfo
+import io.github.jqssun.airplay.deviceName
 import io.github.jqssun.airplay.service.AirPlayService.ServerState
 import io.github.jqssun.airplay.ui.gestures.ServerVolumeState
 import io.github.jqssun.airplay.ui.theme.PictureTheme
@@ -123,7 +124,8 @@ internal fun HomeScreen(
     val state by viewModel.serverState.collectAsState()
     val localNetwork by viewModel.localNetwork.collectAsState()
     val connections by viewModel.connectionCount.collectAsState()
-    val serverName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
+    val setName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
+    val serverName = setName.ifBlank { LocalContext.current.deviceName() }
     val idlePreview by viewModel.pref(Prefs.IDLE_PREVIEW).collectAsState()
     val mirroring by viewModel.mirroringActive.collectAsState()
     val debugEnabled by viewModel.pref(Prefs.DEBUG_ENABLED).collectAsState()
