@@ -23,7 +23,7 @@ class ThemeTest {
     fun `every accent is readable in every theme`() {
         val steps = listOf("00", "55", "AA", "FF")
         val accents = steps.flatMap { r -> steps.flatMap { g -> steps.map { b -> "#$r$g$b" } } }
-        val themes = mapOf("white" to (false to false), "night" to (true to false), "black" to (true to true))
+        val themes = mapOf("light" to (false to false), "dark" to (true to false), "black" to (true to true))
         for ((theme, flags) in themes) for (accent in accents) with(appColors(flags.first, flags.second, accent)) {
             mapOf(
                 "accent on background" to contrast(primary, background),

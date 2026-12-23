@@ -58,7 +58,7 @@ The music comes from this app, the pictures come from the Google Cast app of the
 - Support for Picture-in-Picture, automatic resolution and mode switching
 - Optional PIN authentication
 - Video resolution, overscan, and frame rate control
-- White, night and black (OLED) themes with an accent color of your choice
+- Light, dark and black (OLED) themes with an accent color of your choice
 - Audio latency control and support for software decoder fallback
 - Debug overlay with real-time statistics (FPS, bitrate, codec, resolution, frame count, audio volume, etc.)
 - Android native media session integration with notification controls

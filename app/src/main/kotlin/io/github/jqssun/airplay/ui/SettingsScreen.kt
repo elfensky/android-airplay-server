@@ -270,9 +270,10 @@ fun SettingsScreen(viewModel: MainViewModel, onLogs: () -> Unit, onBack: () -> U
                     description = stringResource(R.string.setting_cover_side_desc),
                     value = coverSide,
                     options = listOf(
-                        Choice(Prefs.LEFT, stringResource(R.string.chip_left), music(blendCover)),
-                        Choice(Prefs.RIGHT, stringResource(R.string.chip_right), music(blendCover, coverRight = true)),
-                        Choice(Prefs.SWAP, stringResource(R.string.chip_swap), music(blendCover, swaps = true)),
+                        // never blended: the clear edge shows which side is the cover
+                        Choice(Prefs.LEFT, stringResource(R.string.chip_left), music(blend = false)),
+                        Choice(Prefs.RIGHT, stringResource(R.string.chip_right), music(blend = false, coverRight = true)),
+                        Choice(Prefs.SWAP, stringResource(R.string.chip_swap), music(blend = false, swaps = true)),
                     ),
                     onValueChange = { viewModel.set(Prefs.COVER_SIDE, it) }
                 )

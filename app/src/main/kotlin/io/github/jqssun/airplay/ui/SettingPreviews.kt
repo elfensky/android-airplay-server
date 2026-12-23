@@ -251,7 +251,7 @@ internal fun motion(fps: Int): Picture = {
     }
 }
 
-/** The start screen in one of the themes, or in two of them: day and night. */
+/** The start screen in one of the themes, or in two of them: light and dark. */
 internal fun theme(theme: String, accent: String): Picture = {
     @Composable
     fun Part(dark: Boolean, modifier: Modifier) = Box(modifier) {
